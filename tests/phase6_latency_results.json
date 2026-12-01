@@ -1,0 +1,187 @@
+{
+  "startup_prewarm_entries": 33,
+  "startup_prewarm_ms": 20330.8,
+  "cached_voice_to_voice": {
+    "count": 6,
+    "median_ms": 41.4,
+    "avg_ms": 48.3,
+    "p95_ms": 65.9,
+    "max_ms": 65.9,
+    "samples_ms": [
+      60.2,
+      40.8,
+      40.3,
+      42.0,
+      65.9,
+      40.5
+    ]
+  },
+  "cached_tts_first_audio": {
+    "count": 6,
+    "median_ms": 0.2,
+    "avg_ms": 0.3,
+    "p95_ms": 0.7,
+    "max_ms": 0.7,
+    "samples_ms": [
+      0.1,
+      0.2,
+      0.1,
+      0.3,
+      0.7,
+      0.2
+    ]
+  },
+  "uncached_voice_to_voice": {
+    "count": 5,
+    "median_ms": 1541.6,
+    "avg_ms": 1557.7,
+    "p95_ms": 1653.3,
+    "max_ms": 1653.3,
+    "samples_ms": [
+      1501.7,
+      1519.4,
+      1572.6,
+      1653.3,
+      1541.6
+    ]
+  },
+  "uncached_tts_first_audio": {
+    "count": 5,
+    "median_ms": 1500.4,
+    "avg_ms": 1516.5,
+    "p95_ms": 1611.8,
+    "max_ms": 1611.8,
+    "samples_ms": [
+      1461.4,
+      1478.4,
+      1530.6,
+      1611.8,
+      1500.4
+    ]
+  },
+  "cached_details": [
+    {
+      "caller_heard": "Hello.",
+      "bot_reply": "Hi, this is Lisa, an automated assistant from Low Insurance Cost Medicare. How are you doing today?",
+      "spoken_tts": "Hi, this is Lisa, an automated assistant from Low Insurance Cost Medicare. How are you doing today?",
+      "cached": true,
+      "stt_eos_ms": 25.0,
+      "engine_ms": 21.1,
+      "tts_first_sentence_ms": 0.14,
+      "tts_all_sentences_ms": 0.29,
+      "complete_v2v_ms": 60.2
+    },
+    {
+      "caller_heard": "I'm doing good.",
+      "bot_reply": "Glad to hear that! Is it okay if I ask you a couple of quick Medicare-related questions?",
+      "spoken_tts": "Glad to hear that! Is it okay if I ask you a couple of quick Medicare-related questions?",
+      "cached": true,
+      "stt_eos_ms": 25.0,
+      "engine_ms": 1.67,
+      "tts_first_sentence_ms": 0.16,
+      "tts_all_sentences_ms": 0.34,
+      "complete_v2v_ms": 40.8
+    },
+    {
+      "caller_heard": "Yes.",
+      "bot_reply": "Thank you. Do you currently have Medicare Part A or Part B?",
+      "spoken_tts": "Thank you. Do you currently have Medicare Part-A or Part-B?",
+      "cached": true,
+      "stt_eos_ms": 25.0,
+      "engine_ms": 1.21,
+      "tts_first_sentence_ms": 0.12,
+      "tts_all_sentences_ms": 0.31,
+      "complete_v2v_ms": 40.3
+    },
+    {
+      "caller_heard": "Part A",
+      "bot_reply": "Got it. May I ask how old you are?",
+      "spoken_tts": "Got it. May I ask how old you are?",
+      "cached": true,
+      "stt_eos_ms": 25.0,
+      "engine_ms": 2.72,
+      "tts_first_sentence_ms": 0.29,
+      "tts_all_sentences_ms": 0.66,
+      "complete_v2v_ms": 42.0
+    },
+    {
+      "caller_heard": "I'm 72.",
+      "bot_reply": "Thank you for answering those questions. Would you like to speak with a licensed insurance agent who can explain your options?",
+      "spoken_tts": "Thank you for answering those questions. Would you like to speak with a licensed insurance agent who can explain your options?",
+      "cached": true,
+      "stt_eos_ms": 49.4,
+      "engine_ms": 1.86,
+      "tts_first_sentence_ms": 0.73,
+      "tts_all_sentences_ms": 1.14,
+      "complete_v2v_ms": 65.9
+    },
+    {
+      "caller_heard": "Good morning.",
+      "bot_reply": "Hi, this is Lisa, an automated assistant from Low Insurance Cost Medicare. How are you doing today?",
+      "spoken_tts": "Hi, this is Lisa, an automated assistant from Low Insurance Cost Medicare. How are you doing today?",
+      "cached": true,
+      "stt_eos_ms": 25.0,
+      "engine_ms": 1.21,
+      "tts_first_sentence_ms": 0.24,
+      "tts_all_sentences_ms": 0.48,
+      "complete_v2v_ms": 40.5
+    }
+  ],
+  "uncached_details": [
+    {
+      "caller_heard": "I'll be 65 next month.",
+      "bot_reply": "Just to clarify, are you currently 64 and turning 65 soon?",
+      "spoken_tts": "Just to clarify, are you currently 64 and turning 65 soon?",
+      "cached": false,
+      "stt_eos_ms": 25.0,
+      "engine_ms": 1.3,
+      "tts_first_sentence_ms": 1461.42,
+      "tts_all_sentences_ms": 1929.17,
+      "complete_v2v_ms": 1501.7
+    },
+    {
+      "caller_heard": "I'll be 70 next month.",
+      "bot_reply": "Just to clarify, are you currently 69 and turning 70 soon?",
+      "spoken_tts": "Just to clarify, are you currently 69 and turning 70 soon?",
+      "cached": false,
+      "stt_eos_ms": 25.0,
+      "engine_ms": 1.98,
+      "tts_first_sentence_ms": 1478.4,
+      "tts_all_sentences_ms": 1984.09,
+      "complete_v2v_ms": 1519.4
+    },
+    {
+      "caller_heard": "What is the weather like today?",
+      "bot_reply": "I can only help with a couple of quick Medicare questions right now\u2014do you currently have Medicare Part A, Part B, or both?",
+      "spoken_tts": "I can only help with a couple of quick Medicare questions right now\u2014do you currently have Medicare Part-A, Part-B, or both?",
+      "cached": false,
+      "stt_eos_ms": 25.0,
+      "engine_ms": 3.03,
+      "tts_first_sentence_ms": 1530.57,
+      "tts_all_sentences_ms": 2055.37,
+      "complete_v2v_ms": 1572.6
+    },
+    {
+      "caller_heard": "Where is your office located?",
+      "bot_reply": "I'm only able to help with these quick Medicare questions\u2014may I ask how old you are?",
+      "spoken_tts": "I'm only able to help with these quick Medicare questions\u2014may I ask how old you are?",
+      "cached": false,
+      "stt_eos_ms": 25.0,
+      "engine_ms": 2.44,
+      "tts_first_sentence_ms": 1611.81,
+      "tts_all_sentences_ms": 2076.37,
+      "complete_v2v_ms": 1653.3
+    },
+    {
+      "caller_heard": "Is this a scam call?",
+      "bot_reply": "I understand why you're checking\u2014I'm Lisa, an automated assistant with Low Insurance Cost Medicare, and there's no obligation at all. Do you currently have Medicare Part A or Part B?",
+      "spoken_tts": "I understand why you're checking\u2014I'm Lisa, an automated assistant with Low Insurance Cost Medicare, and there's no obligation at all. Do you currently have Medicare Part-A or Part-B?",
+      "cached": false,
+      "stt_eos_ms": 25.0,
+      "engine_ms": 2.19,
+      "tts_first_sentence_ms": 1500.38,
+      "tts_all_sentences_ms": 1994.38,
+      "complete_v2v_ms": 1541.6
+    }
+  ]
+}

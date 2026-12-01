@@ -1,0 +1,3 @@
+phase9_hello.npy is synthetic "Hello." generated for authorized local testing
+using Edge TTS, en-US-EmmaNeural. Mono float32 at 16 kHz; synthesis padding
+trimmed at amplitude .006 plus 20 ms. Contains no participant recording.

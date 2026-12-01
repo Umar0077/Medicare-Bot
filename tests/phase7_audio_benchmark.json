@@ -1,0 +1,574 @@
+{
+  "baseline_350ms_legacy": {
+    "endpointing_ms": 350,
+    "adaptive": false,
+    "total_cases": 9,
+    "passed_cases": 4,
+    "completion_accuracy_pct": 44.4,
+    "premature_turn_cases": 5,
+    "lost_or_split_cases": 5,
+    "duplicate_bot_responses": 6,
+    "short_answer_median_eos_ms": 933.0,
+    "long_answer_median_eos_ms": 1142.2,
+    "details": [
+      {
+        "case": "short_hello",
+        "kind": "short",
+        "turns": [
+          "Hello."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 916.2,
+        "passed": true
+      },
+      {
+        "case": "short_part_a",
+        "kind": "short",
+        "turns": [
+          "Part a."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 949.9,
+        "passed": true
+      },
+      {
+        "case": "pause_300ms_parts",
+        "kind": "long_pause_300",
+        "turns": [
+          "I have Part A and Part B."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1031.9,
+        "passed": true
+      },
+      {
+        "case": "frag_500ms_reported",
+        "kind": "long_pause_500",
+        "turns": [
+          "I am.",
+          "58 years old.",
+          "But I have a disability."
+        ],
+        "turn_count": 3,
+        "premature_triggers": 2,
+        "eos_latency_ms": 1142.2,
+        "passed": false
+      },
+      {
+        "case": "frag_750ms_reported",
+        "kind": "long_pause_750",
+        "turns": [
+          "I am.",
+          "58 years old, but I have a disability."
+        ],
+        "turn_count": 2,
+        "premature_triggers": 1,
+        "eos_latency_ms": 1119.7,
+        "passed": false
+      },
+      {
+        "case": "frag_1000ms_reported",
+        "kind": "long_pause_1000",
+        "turns": [
+          "I am.",
+          "58 years old, but I have a disability."
+        ],
+        "turn_count": 2,
+        "premature_triggers": 1,
+        "eos_latency_ms": 1241.0,
+        "passed": false
+      },
+      {
+        "case": "frag_1500ms_reported",
+        "kind": "long_pause_1500",
+        "turns": [
+          "I am.",
+          "58 years old, but I have a disability."
+        ],
+        "turn_count": 2,
+        "premature_triggers": 1,
+        "eos_latency_ms": 1292.3,
+        "passed": false
+      },
+      {
+        "case": "card_possession_only",
+        "kind": "card",
+        "turns": [
+          "I have the red, white, and blue Medicare card."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1061.5,
+        "passed": true
+      },
+      {
+        "case": "card_both_confirmed",
+        "kind": "card",
+        "turns": [
+          "My card says,",
+          "hospital Part A and medical Part B."
+        ],
+        "turn_count": 2,
+        "premature_triggers": 1,
+        "eos_latency_ms": 1227.0,
+        "passed": false
+      }
+    ]
+  },
+  "adaptive_500ms": {
+    "endpointing_ms": 500,
+    "adaptive": true,
+    "total_cases": 9,
+    "passed_cases": 9,
+    "completion_accuracy_pct": 100.0,
+    "premature_turn_cases": 0,
+    "lost_or_split_cases": 0,
+    "duplicate_bot_responses": 0,
+    "short_answer_median_eos_ms": 987.3,
+    "long_answer_median_eos_ms": 1387.5,
+    "details": [
+      {
+        "case": "short_hello",
+        "kind": "short",
+        "turns": [
+          "Hello."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1001.5,
+        "passed": true
+      },
+      {
+        "case": "short_part_a",
+        "kind": "short",
+        "turns": [
+          "Part A."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 973.1,
+        "passed": true
+      },
+      {
+        "case": "pause_300ms_parts",
+        "kind": "long_pause_300",
+        "turns": [
+          "I have Part A and Part B."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1197.2,
+        "passed": true
+      },
+      {
+        "case": "frag_500ms_reported",
+        "kind": "long_pause_500",
+        "turns": [
+          "I am 58 years old, but I have a disability."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1519.9,
+        "passed": true
+      },
+      {
+        "case": "frag_750ms_reported",
+        "kind": "long_pause_750",
+        "turns": [
+          "I am. 58 years old, but I have a disability."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1397.2,
+        "passed": true
+      },
+      {
+        "case": "frag_1000ms_reported",
+        "kind": "long_pause_1000",
+        "turns": [
+          "I am. 58 years old, but I have a disability."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1322.8,
+        "passed": true
+      },
+      {
+        "case": "frag_1500ms_reported",
+        "kind": "long_pause_1500",
+        "turns": [
+          "I am. 58 years old, but I have a disability."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1387.5,
+        "passed": true
+      },
+      {
+        "case": "card_possession_only",
+        "kind": "card",
+        "turns": [
+          "I have the red, white, and blue Medicare card."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 2153.5,
+        "passed": true
+      },
+      {
+        "case": "card_both_confirmed",
+        "kind": "card",
+        "turns": [
+          "My card says hospital Part A and medical Part B."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1464.2,
+        "passed": true
+      }
+    ]
+  },
+  "adaptive_650ms": {
+    "endpointing_ms": 650,
+    "adaptive": true,
+    "total_cases": 9,
+    "passed_cases": 9,
+    "completion_accuracy_pct": 100.0,
+    "premature_turn_cases": 0,
+    "lost_or_split_cases": 0,
+    "duplicate_bot_responses": 0,
+    "short_answer_median_eos_ms": 1272.7,
+    "long_answer_median_eos_ms": 1597.1,
+    "details": [
+      {
+        "case": "short_hello",
+        "kind": "short",
+        "turns": [
+          "Hello."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1284.0,
+        "passed": true
+      },
+      {
+        "case": "short_part_a",
+        "kind": "short",
+        "turns": [
+          "Part a."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1261.3,
+        "passed": true
+      },
+      {
+        "case": "pause_300ms_parts",
+        "kind": "long_pause_300",
+        "turns": [
+          "I have Part A and Part B."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1522.8,
+        "passed": true
+      },
+      {
+        "case": "frag_500ms_reported",
+        "kind": "long_pause_500",
+        "turns": [
+          "I am 58 years old, but I have a disability."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 2093.6,
+        "passed": true
+      },
+      {
+        "case": "frag_750ms_reported",
+        "kind": "long_pause_750",
+        "turns": [
+          "I am 58 years old, but I have a disability."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1598.0,
+        "passed": true
+      },
+      {
+        "case": "frag_1000ms_reported",
+        "kind": "long_pause_1000",
+        "turns": [
+          "I am. 58 years old, but I have a disability."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1589.3,
+        "passed": true
+      },
+      {
+        "case": "frag_1500ms_reported",
+        "kind": "long_pause_1500",
+        "turns": [
+          "I am. 58 years old, but I have a disability."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1597.1,
+        "passed": true
+      },
+      {
+        "case": "card_possession_only",
+        "kind": "card",
+        "turns": [
+          "I have the red, white, and blue Medicare card."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1439.7,
+        "passed": true
+      },
+      {
+        "case": "card_both_confirmed",
+        "kind": "card",
+        "turns": [
+          "My card says hospital Part A and medical Part B."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1705.9,
+        "passed": true
+      }
+    ]
+  },
+  "adaptive_750ms": {
+    "endpointing_ms": 750,
+    "adaptive": true,
+    "total_cases": 9,
+    "passed_cases": 8,
+    "completion_accuracy_pct": 88.9,
+    "premature_turn_cases": 1,
+    "lost_or_split_cases": 1,
+    "duplicate_bot_responses": 1,
+    "short_answer_median_eos_ms": 2232.2,
+    "long_answer_median_eos_ms": 2007.8,
+    "details": [
+      {
+        "case": "short_hello",
+        "kind": "short",
+        "turns": [
+          "Hello."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 3162.0,
+        "passed": true
+      },
+      {
+        "case": "short_part_a",
+        "kind": "short",
+        "turns": [
+          "Part a."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1302.3,
+        "passed": true
+      },
+      {
+        "case": "pause_300ms_parts",
+        "kind": "long_pause_300",
+        "turns": [
+          "I have Part A and Part B."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1452.0,
+        "passed": true
+      },
+      {
+        "case": "frag_500ms_reported",
+        "kind": "long_pause_500",
+        "turns": [
+          "I am 58 years old, but I have a disability."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 2007.8,
+        "passed": true
+      },
+      {
+        "case": "frag_750ms_reported",
+        "kind": "long_pause_750",
+        "turns": [
+          "I am 58 years old, but I have a disability."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1626.7,
+        "passed": true
+      },
+      {
+        "case": "frag_1000ms_reported",
+        "kind": "long_pause_1000",
+        "turns": [
+          "I am. 58 years old, but I have a disability."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 2597.7,
+        "passed": true
+      },
+      {
+        "case": "frag_1500ms_reported",
+        "kind": "long_pause_1500",
+        "turns": [
+          "I am.",
+          "58 years old, but I have a disability."
+        ],
+        "turn_count": 2,
+        "premature_triggers": 0,
+        "eos_latency_ms": 2035.4,
+        "passed": false
+      },
+      {
+        "case": "card_possession_only",
+        "kind": "card",
+        "turns": [
+          "I have the red, white, and blue Medicare card."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1598.2,
+        "passed": true
+      },
+      {
+        "case": "card_both_confirmed",
+        "kind": "card",
+        "turns": [
+          "My card says hospital Part A and medical Part B."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1789.3,
+        "passed": true
+      }
+    ]
+  },
+  "adaptive_900ms": {
+    "endpointing_ms": 900,
+    "adaptive": true,
+    "total_cases": 9,
+    "passed_cases": 9,
+    "completion_accuracy_pct": 100.0,
+    "premature_turn_cases": 0,
+    "lost_or_split_cases": 0,
+    "duplicate_bot_responses": 0,
+    "short_answer_median_eos_ms": 1707.5,
+    "long_answer_median_eos_ms": 2085.1,
+    "details": [
+      {
+        "case": "short_hello",
+        "kind": "short",
+        "turns": [
+          "Hello."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1842.9,
+        "passed": true
+      },
+      {
+        "case": "short_part_a",
+        "kind": "short",
+        "turns": [
+          "Part A"
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1572.0,
+        "passed": true
+      },
+      {
+        "case": "pause_300ms_parts",
+        "kind": "long_pause_300",
+        "turns": [
+          "I have Part A and Part B."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 3342.3,
+        "passed": true
+      },
+      {
+        "case": "frag_500ms_reported",
+        "kind": "long_pause_500",
+        "turns": [
+          "I am 58 years old, but I have a disability."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 2441.9,
+        "passed": true
+      },
+      {
+        "case": "frag_750ms_reported",
+        "kind": "long_pause_750",
+        "turns": [
+          "I am 58 years old, but I have a disability."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 2080.2,
+        "passed": true
+      },
+      {
+        "case": "frag_1000ms_reported",
+        "kind": "long_pause_1000",
+        "turns": [
+          "I am 58 years old, but I have a disability."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 2085.1,
+        "passed": true
+      },
+      {
+        "case": "frag_1500ms_reported",
+        "kind": "long_pause_1500",
+        "turns": [
+          "I am. 58 years old, but I have a disability."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1868.2,
+        "passed": true
+      },
+      {
+        "case": "card_possession_only",
+        "kind": "card",
+        "turns": [
+          "I have the red, white and blue Medicare card."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 1722.0,
+        "passed": true
+      },
+      {
+        "case": "card_both_confirmed",
+        "kind": "card",
+        "turns": [
+          "My card says hospital Part A and medical Part B."
+        ],
+        "turn_count": 1,
+        "premature_triggers": 0,
+        "eos_latency_ms": 3224.9,
+        "passed": true
+      }
+    ]
+  }
+}

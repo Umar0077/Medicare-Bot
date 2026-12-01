@@ -1,0 +1,729 @@
+[
+  {
+    "scenario_id": "P7_01",
+    "category": "reported_fragmentation",
+    "pause_ms": 500,
+    "segments": [
+      "I am",
+      "58 years old. So I am",
+      "58 years old, but I have a disability."
+    ],
+    "combined_expected": "I am 58 years old, but I have a disability.",
+    "combined_actual": "I am 58 years old, but I have a disability.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_02",
+    "category": "reported_fragmentation",
+    "pause_ms": 750,
+    "segments": [
+      "I am",
+      "58 years old",
+      "but I have a disability."
+    ],
+    "combined_expected": "I am 58 years old but I have a disability.",
+    "combined_actual": "I am 58 years old but I have a disability.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_03",
+    "category": "reported_fragmentation",
+    "pause_ms": 1000,
+    "segments": [
+      "I am",
+      "58 years old, but I have a",
+      "disability."
+    ],
+    "combined_expected": "I am 58 years old, but I have a disability.",
+    "combined_actual": "I am 58 years old, but I have a disability.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_04",
+    "category": "reported_fragmentation",
+    "pause_ms": 1500,
+    "segments": [
+      "My age is",
+      "58 years old, and I receive Social Security disability."
+    ],
+    "combined_expected": "My age is 58 years old, and I receive Social Security disability.",
+    "combined_actual": "My age is 58 years old, and I receive Social Security disability.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_05",
+    "category": "incomplete_opening",
+    "pause_ms": 750,
+    "segments": [
+      "I'm",
+      "72 years old."
+    ],
+    "combined_expected": "I'm 72 years old.",
+    "combined_actual": "I'm 72 years old.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_06",
+    "category": "incomplete_opening",
+    "pause_ms": 500,
+    "segments": [
+      "I have",
+      "Part A and Part B."
+    ],
+    "combined_expected": "I have Part A and Part B.",
+    "combined_actual": "I have Part A and Part B.",
+    "premature_trigger_prevented": true,
+    "expected_state": "AGE_QUESTION",
+    "actual_state": "AGE_QUESTION",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_07",
+    "category": "incomplete_opening",
+    "pause_ms": 1000,
+    "segments": [
+      "But",
+      "I am 68 years old."
+    ],
+    "combined_expected": "But I am 68 years old.",
+    "combined_actual": "But I am 68 years old.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_08",
+    "category": "incomplete_opening",
+    "pause_ms": 1000,
+    "segments": [
+      "So",
+      "I'm 61 and on disability."
+    ],
+    "combined_expected": "So I'm 61 and on disability.",
+    "combined_actual": "So I'm 61 and on disability.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_09",
+    "category": "incomplete_opening",
+    "pause_ms": 750,
+    "segments": [
+      "Because",
+      "I'm 59 with SSDI disability."
+    ],
+    "combined_expected": "Because I'm 59 with SSDI disability.",
+    "combined_actual": "Because I'm 59 with SSDI disability.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_10",
+    "category": "incomplete_opening",
+    "pause_ms": 500,
+    "segments": [
+      "Actually",
+      "I have both Part A and Part B."
+    ],
+    "combined_expected": "Actually I have both Part A and Part B.",
+    "combined_actual": "Actually I have both Part A and Part B.",
+    "premature_trigger_prevented": true,
+    "expected_state": "AGE_QUESTION",
+    "actual_state": "AGE_QUESTION",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_11",
+    "category": "incomplete_opening",
+    "pause_ms": 750,
+    "segments": [
+      "Wait",
+      "I mean I am 71."
+    ],
+    "combined_expected": "Wait I mean I am 71.",
+    "combined_actual": "Wait I mean I am 71.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_12",
+    "category": "incomplete_opening",
+    "pause_ms": 1000,
+    "segments": [
+      "I mean",
+      "I only have Part A."
+    ],
+    "combined_expected": "I mean I only have Part A.",
+    "combined_actual": "I mean I only have Part A.",
+    "premature_trigger_prevented": true,
+    "expected_state": "AGE_QUESTION",
+    "actual_state": "AGE_QUESTION",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_13",
+    "category": "incomplete_opening",
+    "pause_ms": 1500,
+    "segments": [
+      "I am",
+      "74."
+    ],
+    "combined_expected": "I am 74.",
+    "combined_actual": "I am 74.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_14",
+    "category": "short_complete",
+    "pause_ms": 0,
+    "segments": [
+      "Hello."
+    ],
+    "combined_expected": "Hello.",
+    "combined_actual": "Hello.",
+    "premature_trigger_prevented": true,
+    "expected_state": "WAITING_GREETING_RESPONSE",
+    "actual_state": "WAITING_GREETING_RESPONSE",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_15",
+    "category": "short_complete",
+    "pause_ms": 0,
+    "segments": [
+      "Yes."
+    ],
+    "combined_expected": "Yes.",
+    "combined_actual": "Yes.",
+    "premature_trigger_prevented": true,
+    "expected_state": "WAITING_GREETING_RESPONSE",
+    "actual_state": "WAITING_GREETING_RESPONSE",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_16",
+    "category": "short_complete",
+    "pause_ms": 0,
+    "segments": [
+      "Part A."
+    ],
+    "combined_expected": "Part A.",
+    "combined_actual": "Part A.",
+    "premature_trigger_prevented": true,
+    "expected_state": "AGE_QUESTION",
+    "actual_state": "AGE_QUESTION",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_17",
+    "category": "short_complete",
+    "pause_ms": 0,
+    "segments": [
+      "Part B."
+    ],
+    "combined_expected": "Part B.",
+    "combined_actual": "Part B.",
+    "premature_trigger_prevented": true,
+    "expected_state": "AGE_QUESTION",
+    "actual_state": "AGE_QUESTION",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_18",
+    "category": "short_complete",
+    "pause_ms": 0,
+    "segments": [
+      "Both."
+    ],
+    "combined_expected": "Both.",
+    "combined_actual": "Both.",
+    "premature_trigger_prevented": true,
+    "expected_state": "AGE_QUESTION",
+    "actual_state": "AGE_QUESTION",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_19",
+    "category": "short_complete",
+    "pause_ms": 0,
+    "segments": [
+      "I'm 72."
+    ],
+    "combined_expected": "I'm 72.",
+    "combined_actual": "I'm 72.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_20",
+    "category": "short_complete",
+    "pause_ms": 0,
+    "segments": [
+      "Yes, please."
+    ],
+    "combined_expected": "Yes, please.",
+    "combined_actual": "Yes, please.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_READY",
+    "actual_state": "TRANSFER_READY",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_21",
+    "category": "multi_clause",
+    "pause_ms": 500,
+    "segments": [
+      "I am 58 years old, not 65,",
+      "and I have a disability."
+    ],
+    "combined_expected": "I am 58 years old, not 65, and I have a disability.",
+    "combined_actual": "I am 58 years old, not 65, and I have a disability.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_22",
+    "category": "multi_clause",
+    "pause_ms": 300,
+    "segments": [
+      "I'm 62 and",
+      "I receive Medicare because of a disability."
+    ],
+    "combined_expected": "I'm 62 and I receive Medicare because of a disability.",
+    "combined_actual": "I'm 62 and I receive Medicare because of a disability.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_23",
+    "category": "multi_clause",
+    "pause_ms": 750,
+    "segments": [
+      "I have Part A and Part B,",
+      "and I'm 70 years old."
+    ],
+    "combined_expected": "I have Part A and Part B, and I'm 70 years old.",
+    "combined_actual": "I have Part A and Part B, and I'm 70 years old.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_24",
+    "category": "multi_clause",
+    "pause_ms": 500,
+    "segments": [
+      "I have Part A,",
+      "and I'm 57 with a disability."
+    ],
+    "combined_expected": "I have Part A, and I'm 57 with a disability.",
+    "combined_actual": "I have Part A, and I'm 57 with a disability.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_25",
+    "category": "multi_clause",
+    "pause_ms": 500,
+    "segments": [
+      "I'm doing good, go ahead,",
+      "I have both Part A and Part B and I am 69."
+    ],
+    "combined_expected": "I'm doing good, go ahead, I have both Part A and Part B and I am 69.",
+    "combined_actual": "I'm doing good, go ahead, I have both Part A and Part B and I am 69.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_26",
+    "category": "pause_300ms",
+    "pause_ms": 300,
+    "segments": [
+      "My age is",
+      "67."
+    ],
+    "combined_expected": "My age is 67.",
+    "combined_actual": "My age is 67.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_27",
+    "category": "pause_500ms",
+    "pause_ms": 500,
+    "segments": [
+      "I have",
+      "Medical Part B."
+    ],
+    "combined_expected": "I have Medical Part B.",
+    "combined_actual": "I have Medical Part B.",
+    "premature_trigger_prevented": true,
+    "expected_state": "AGE_QUESTION",
+    "actual_state": "AGE_QUESTION",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_28",
+    "category": "pause_750ms",
+    "pause_ms": 750,
+    "segments": [
+      "I am 58 years old",
+      "and I have a disability."
+    ],
+    "combined_expected": "I am 58 years old and I have a disability.",
+    "combined_actual": "I am 58 years old and I have a disability.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_29",
+    "category": "pause_1000ms",
+    "pause_ms": 1000,
+    "segments": [
+      "I have Part A and",
+      "Part B."
+    ],
+    "combined_expected": "I have Part A and Part B.",
+    "combined_actual": "I have Part A and Part B.",
+    "premature_trigger_prevented": true,
+    "expected_state": "AGE_QUESTION",
+    "actual_state": "AGE_QUESTION",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_30",
+    "category": "pause_1500ms",
+    "pause_ms": 1500,
+    "segments": [
+      "I am",
+      "63 and on disability."
+    ],
+    "combined_expected": "I am 63 and on disability.",
+    "combined_actual": "I am 63 and on disability.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_31",
+    "category": "self_correction",
+    "pause_ms": 500,
+    "segments": [
+      "Actually,",
+      "I am 58 and I have a disability."
+    ],
+    "combined_expected": "Actually, I am 58 and I have a disability.",
+    "combined_actual": "Actually, I am 58 and I have a disability.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_32",
+    "category": "self_correction",
+    "pause_ms": 500,
+    "segments": [
+      "Wait, I meant",
+      "Part B only."
+    ],
+    "combined_expected": "Wait, I meant Part B only.",
+    "combined_actual": "Wait, I meant Part B only.",
+    "premature_trigger_prevented": true,
+    "expected_state": "AGE_QUESTION",
+    "actual_state": "AGE_QUESTION",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_33",
+    "category": "overlap_dedup",
+    "pause_ms": 300,
+    "segments": [
+      "I am 58",
+      "58 years old",
+      "years old, but I have a disability."
+    ],
+    "combined_expected": "I am 58 years old, but I have a disability.",
+    "combined_actual": "I am 58 years old, but I have a disability.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_34",
+    "category": "overlap_dedup",
+    "pause_ms": 500,
+    "segments": [
+      "I have Part A",
+      "Part A and Part B"
+    ],
+    "combined_expected": "I have Part A and Part B",
+    "combined_actual": "I have Part A and Part B",
+    "premature_trigger_prevented": true,
+    "expected_state": "AGE_QUESTION",
+    "actual_state": "AGE_QUESTION",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_35",
+    "category": "slow_speaker",
+    "pause_ms": 1000,
+    "segments": [
+      "I",
+      "am",
+      "seventy",
+      "four."
+    ],
+    "combined_expected": "I am seventy four.",
+    "combined_actual": "I am seventy four.",
+    "premature_trigger_prevented": true,
+    "expected_state": "TRANSFER_CONSENT",
+    "actual_state": "TRANSFER_CONSENT",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_36",
+    "category": "fast_speaker",
+    "pause_ms": 0,
+    "segments": [
+      "Yes I have both Part A and Part B."
+    ],
+    "combined_expected": "Yes I have both Part A and Part B.",
+    "combined_actual": "Yes I have both Part A and Part B.",
+    "premature_trigger_prevented": true,
+    "expected_state": "AGE_QUESTION",
+    "actual_state": "AGE_QUESTION",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_37",
+    "category": "medicare_card_possession",
+    "pause_ms": 0,
+    "segments": [
+      "I have the red, white and blue Medicare card."
+    ],
+    "combined_expected": "I have the red, white and blue Medicare card.",
+    "combined_actual": "I have the red, white and blue Medicare card.",
+    "premature_trigger_prevented": true,
+    "expected_state": "MEDICARE_CLARIFICATION",
+    "actual_state": "MEDICARE_CLARIFICATION",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_38",
+    "category": "medicare_card_possession",
+    "pause_ms": 0,
+    "segments": [
+      "I have the red white blue card."
+    ],
+    "combined_expected": "I have the red white blue card.",
+    "combined_actual": "I have the red white blue card.",
+    "premature_trigger_prevented": true,
+    "expected_state": "MEDICARE_CLARIFICATION",
+    "actual_state": "MEDICARE_CLARIFICATION",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_39",
+    "category": "medicare_card_possession",
+    "pause_ms": 0,
+    "segments": [
+      "I have my Medicare card."
+    ],
+    "combined_expected": "I have my Medicare card.",
+    "combined_actual": "I have my Medicare card.",
+    "premature_trigger_prevented": true,
+    "expected_state": "MEDICARE_CLARIFICATION",
+    "actual_state": "MEDICARE_CLARIFICATION",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_40",
+    "category": "medicare_card_confirmed",
+    "pause_ms": 0,
+    "segments": [
+      "My card says Hospital Part A and Medical Part B."
+    ],
+    "combined_expected": "My card says Hospital Part A and Medical Part B.",
+    "combined_actual": "My card says Hospital Part A and Medical Part B.",
+    "premature_trigger_prevented": true,
+    "expected_state": "AGE_QUESTION",
+    "actual_state": "AGE_QUESTION",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_41",
+    "category": "medicare_card_confirmed",
+    "pause_ms": 0,
+    "segments": [
+      "Both parts are listed on my Medicare card."
+    ],
+    "combined_expected": "Both parts are listed on my Medicare card.",
+    "combined_actual": "Both parts are listed on my Medicare card.",
+    "premature_trigger_prevented": true,
+    "expected_state": "AGE_QUESTION",
+    "actual_state": "AGE_QUESTION",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_42",
+    "category": "medicare_card_fragmented",
+    "pause_ms": 500,
+    "segments": [
+      "My card says",
+      "Hospital Part A and Medical Part B."
+    ],
+    "combined_expected": "My card says Hospital Part A and Medical Part B.",
+    "combined_actual": "My card says Hospital Part A and Medical Part B.",
+    "premature_trigger_prevented": true,
+    "expected_state": "AGE_QUESTION",
+    "actual_state": "AGE_QUESTION",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_43",
+    "category": "uncertainty",
+    "pause_ms": 0,
+    "segments": [
+      "I'm not sure which part my card says."
+    ],
+    "combined_expected": "I'm not sure which part my card says.",
+    "combined_actual": "I'm not sure which part my card says.",
+    "premature_trigger_prevented": true,
+    "expected_state": "MEDICARE_CLARIFICATION",
+    "actual_state": "MEDICARE_CLARIFICATION",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_44",
+    "category": "negative",
+    "pause_ms": 0,
+    "segments": [
+      "I don't have Medicare Part A or Part B."
+    ],
+    "combined_expected": "I don't have Medicare Part A or Part B.",
+    "combined_actual": "I don't have Medicare Part A or Part B.",
+    "premature_trigger_prevented": true,
+    "expected_state": "CALL_COMPLETED",
+    "actual_state": "CALL_COMPLETED",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_45",
+    "category": "immediate_stop",
+    "pause_ms": 0,
+    "segments": [
+      "I am",
+      "stop"
+    ],
+    "combined_expected": "I am stop",
+    "combined_actual": "I am stop",
+    "premature_trigger_prevented": true,
+    "expected_state": "CALL_COMPLETED",
+    "actual_state": "CALL_COMPLETED",
+    "passed": true,
+    "notes": ""
+  },
+  {
+    "scenario_id": "P7_46",
+    "category": "immediate_dnc",
+    "pause_ms": 0,
+    "segments": [
+      "I have",
+      "put me on your do not call list"
+    ],
+    "combined_expected": "I have put me on your do not call list",
+    "combined_actual": "I have put me on your do not call list",
+    "premature_trigger_prevented": true,
+    "expected_state": "DO_NOT_CALL",
+    "actual_state": "DO_NOT_CALL",
+    "passed": true,
+    "notes": ""
+  }
+]

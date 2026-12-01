@@ -1,0 +1,11 @@
+{
+  "source": "https://pypi.org/project/pyrnnoise/0.4.6/",
+  "wheel": "pyrnnoise-0.4.6-py3-none-win_amd64.whl",
+  "wheel_sha256": "f34c07815581e110a84e820e7abf452578ad6d2d8af4b4178e2541d247e2d634",
+  "files": {
+    "rnnoise.dll": "2ed431c1e2924d7f8c0e2b785d8f3a55a84b9cdda649b0e7a82392636244ec1d",
+    "LICENSE": "e2f59ff41d9d03adc3dcf3deff170f8c8cf4a6eb4a9b174762a7656d23200ffa",
+    "WRAPPER_LICENSE": "1eb85fc97224598dad1852b5d6483bbcf0aa8608790dcc657a5a2a761ae9c8c6"
+  },
+  "usage": "Native C ABI only; wrapper dependencies not installed; benchmark comparison"
+}

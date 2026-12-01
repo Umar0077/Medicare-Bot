@@ -1,0 +1,1131 @@
+{
+  "model": "vosk-model-small-en-us-0.15",
+  "total": 100,
+  "critical_accuracy_pct": 98.0,
+  "avg_proc_ms": 663.11,
+  "median_proc_ms": 654.16,
+  "results": [
+    {
+      "id": "A001",
+      "intended": "Hello.",
+      "raw_vosk": "hello",
+      "critical_tokens": [
+        "hello"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 430.38
+    },
+    {
+      "id": "A002",
+      "intended": "Hi there.",
+      "raw_vosk": "hi there",
+      "critical_tokens": [
+        "hi"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 502.67
+    },
+    {
+      "id": "A003",
+      "intended": "I'm doing good.",
+      "raw_vosk": "i'm doing good",
+      "critical_tokens": [
+        "good"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 565.15
+    },
+    {
+      "id": "A004",
+      "intended": "I'm fine, thank you.",
+      "raw_vosk": "i'm fine thank you",
+      "critical_tokens": [
+        "fine"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 697.86
+    },
+    {
+      "id": "A005",
+      "intended": "Doing great.",
+      "raw_vosk": "doing great",
+      "critical_tokens": [
+        "great"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 529.48
+    },
+    {
+      "id": "A006",
+      "intended": "Pretty good.",
+      "raw_vosk": "pretty good",
+      "critical_tokens": [
+        "good"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 512.19
+    },
+    {
+      "id": "A007",
+      "intended": "I'm okay.",
+      "raw_vosk": "i'm okay",
+      "critical_tokens": [
+        "okay"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 469.35
+    },
+    {
+      "id": "A008",
+      "intended": "Yes.",
+      "raw_vosk": "yes",
+      "critical_tokens": [
+        "yes"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 460.96
+    },
+    {
+      "id": "A009",
+      "intended": "Yeah.",
+      "raw_vosk": "yeah",
+      "critical_tokens": [
+        "yeah"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 453.28
+    },
+    {
+      "id": "A010",
+      "intended": "No.",
+      "raw_vosk": "no",
+      "critical_tokens": [
+        "no"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 597.3
+    },
+    {
+      "id": "A011",
+      "intended": "Yes, go ahead.",
+      "raw_vosk": "yes go ahead",
+      "critical_tokens": [
+        "yes",
+        "go"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 692.36
+    },
+    {
+      "id": "A012",
+      "intended": "Yes, continue please.",
+      "raw_vosk": "yes continue please",
+      "critical_tokens": [
+        "yes",
+        "continue"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 750.19
+    },
+    {
+      "id": "A013",
+      "intended": "Sure, that's fine.",
+      "raw_vosk": "sure that's fine",
+      "critical_tokens": [
+        "sure"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 613.56
+    },
+    {
+      "id": "A014",
+      "intended": "I'm doing well today.",
+      "raw_vosk": "i'm doing well today",
+      "critical_tokens": [
+        "well"
+      ],
+      "critical_pass": true,
+      "noise": true,
+      "proc_ms": 738.26
+    },
+    {
+      "id": "A015",
+      "intended": "Good morning.",
+      "raw_vosk": "good morning",
+      "critical_tokens": [
+        "good"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 694.83
+    },
+    {
+      "id": "A016",
+      "intended": "Who are you?",
+      "raw_vosk": "who are you",
+      "critical_tokens": [
+        "who"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 621.56
+    },
+    {
+      "id": "A017",
+      "intended": "Where are you calling from?",
+      "raw_vosk": "where are you calling from",
+      "critical_tokens": [
+        "calling"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 720.41
+    },
+    {
+      "id": "A018",
+      "intended": "Can you repeat that?",
+      "raw_vosk": "can you repeat that",
+      "critical_tokens": [
+        "repeat"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 542.27
+    },
+    {
+      "id": "A019",
+      "intended": "Excuse me?",
+      "raw_vosk": "excuse me",
+      "critical_tokens": [
+        "excuse"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 537.38
+    },
+    {
+      "id": "A020",
+      "intended": "Hold on a second.",
+      "raw_vosk": "hold on a second",
+      "critical_tokens": [
+        "hold"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 649.49
+    },
+    {
+      "id": "A021",
+      "intended": "Part A.",
+      "raw_vosk": "par tay",
+      "critical_tokens": [
+        "part"
+      ],
+      "critical_pass": false,
+      "noise": false,
+      "proc_ms": 484.11
+    },
+    {
+      "id": "A022",
+      "intended": "Part B.",
+      "raw_vosk": "part be",
+      "critical_tokens": [
+        "part"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 588.72
+    },
+    {
+      "id": "A023",
+      "intended": "Both.",
+      "raw_vosk": "both",
+      "critical_tokens": [
+        "both"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 536.31
+    },
+    {
+      "id": "A024",
+      "intended": "Neither.",
+      "raw_vosk": "neither",
+      "critical_tokens": [
+        "neither"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 571.77
+    },
+    {
+      "id": "A025",
+      "intended": "I have Part A.",
+      "raw_vosk": "i have par day",
+      "critical_tokens": [
+        "part"
+      ],
+      "critical_pass": false,
+      "noise": false,
+      "proc_ms": 541.07
+    },
+    {
+      "id": "A026",
+      "intended": "I have Part B.",
+      "raw_vosk": "i have part be",
+      "critical_tokens": [
+        "part"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 715.54
+    },
+    {
+      "id": "A027",
+      "intended": "I have both Part A and Part B.",
+      "raw_vosk": "i have both part a and part be",
+      "critical_tokens": [
+        "both",
+        "part"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 709.94
+    },
+    {
+      "id": "A028",
+      "intended": "I only have Part A.",
+      "raw_vosk": "i only have part a",
+      "critical_tokens": [
+        "only",
+        "part"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 652.51
+    },
+    {
+      "id": "A029",
+      "intended": "I only have Part B.",
+      "raw_vosk": "i only have part be",
+      "critical_tokens": [
+        "only",
+        "part"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 663.05
+    },
+    {
+      "id": "A030",
+      "intended": "I have hospital coverage.",
+      "raw_vosk": "i have hospital coverage",
+      "critical_tokens": [
+        "hospital"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 764.02
+    },
+    {
+      "id": "A031",
+      "intended": "I have medical coverage.",
+      "raw_vosk": "i have medical coverage",
+      "critical_tokens": [
+        "medical"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 699.11
+    },
+    {
+      "id": "A032",
+      "intended": "I don't have either.",
+      "raw_vosk": "i don't have either",
+      "critical_tokens": [
+        "either"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 592.9
+    },
+    {
+      "id": "A033",
+      "intended": "I don't know.",
+      "raw_vosk": "i don't know",
+      "critical_tokens": [
+        "know"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 499.1
+    },
+    {
+      "id": "A034",
+      "intended": "I'm not sure.",
+      "raw_vosk": "i'm not sure",
+      "critical_tokens": [
+        "sure"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 602.73
+    },
+    {
+      "id": "A035",
+      "intended": "I think I have Part A.",
+      "raw_vosk": "i think i have party",
+      "critical_tokens": [
+        "think",
+        "part"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 848.49
+    },
+    {
+      "id": "A036",
+      "intended": "I have the red, white and blue card.",
+      "raw_vosk": "i have the red white and blue card",
+      "critical_tokens": [
+        "card"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 1028.29
+    },
+    {
+      "id": "A037",
+      "intended": "Part A.",
+      "raw_vosk": "part a",
+      "critical_tokens": [
+        "part"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 655.64
+    },
+    {
+      "id": "A038",
+      "intended": "Part B.",
+      "raw_vosk": "part be",
+      "critical_tokens": [
+        "part"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 624.47
+    },
+    {
+      "id": "A039",
+      "intended": "Both.",
+      "raw_vosk": "both",
+      "critical_tokens": [
+        "both"
+      ],
+      "critical_pass": true,
+      "noise": true,
+      "proc_ms": 561.26
+    },
+    {
+      "id": "A040",
+      "intended": "I have both.",
+      "raw_vosk": "i have both",
+      "critical_tokens": [
+        "both"
+      ],
+      "critical_pass": true,
+      "noise": true,
+      "proc_ms": 676.24
+    },
+    {
+      "id": "A041",
+      "intended": "I don't have Medicare.",
+      "raw_vosk": "i don't have medicare",
+      "critical_tokens": [
+        "medicare"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 716.11
+    },
+    {
+      "id": "A042",
+      "intended": "What is Part B?",
+      "raw_vosk": "what is part be",
+      "critical_tokens": [
+        "what",
+        "part"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 651.9
+    },
+    {
+      "id": "A043",
+      "intended": "I have Part A and Part B.",
+      "raw_vosk": "i have part a and part be",
+      "critical_tokens": [
+        "part"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 806.67
+    },
+    {
+      "id": "A044",
+      "intended": "Hospital and medical.",
+      "raw_vosk": "hospital and medical",
+      "critical_tokens": [
+        "hospital",
+        "medical"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 813.84
+    },
+    {
+      "id": "A045",
+      "intended": "Original Medicare.",
+      "raw_vosk": "original medicare",
+      "critical_tokens": [
+        "medicare"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 771.53
+    },
+    {
+      "id": "A046",
+      "intended": "I'm unsure about that.",
+      "raw_vosk": "i'm unsure about that",
+      "critical_tokens": [
+        "unsure"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 825.41
+    },
+    {
+      "id": "A047",
+      "intended": "No Medicare.",
+      "raw_vosk": "no medicare",
+      "critical_tokens": [
+        "no",
+        "medicare"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 761.76
+    },
+    {
+      "id": "A048",
+      "intended": "Yes, I have it.",
+      "raw_vosk": "yes i have it",
+      "critical_tokens": [
+        "yes"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 776.46
+    },
+    {
+      "id": "A049",
+      "intended": "Both of them.",
+      "raw_vosk": "both of them",
+      "critical_tokens": [
+        "both"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 651.31
+    },
+    {
+      "id": "A050",
+      "intended": "Part A only.",
+      "raw_vosk": "party only",
+      "critical_tokens": [
+        "part",
+        "only"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 656.43
+    },
+    {
+      "id": "A051",
+      "intended": "Part B only.",
+      "raw_vosk": "part be only",
+      "critical_tokens": [
+        "part",
+        "only"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 763.46
+    },
+    {
+      "id": "A052",
+      "intended": "I have A and B.",
+      "raw_vosk": "i have a and b",
+      "critical_tokens": [
+        "have"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 755.95
+    },
+    {
+      "id": "A053",
+      "intended": "No, I don't have that.",
+      "raw_vosk": "no i don't have that",
+      "critical_tokens": [
+        "no"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 736.15
+    },
+    {
+      "id": "A054",
+      "intended": "I think so.",
+      "raw_vosk": "i think so",
+      "critical_tokens": [
+        "think"
+      ],
+      "critical_pass": true,
+      "noise": true,
+      "proc_ms": 735.77
+    },
+    {
+      "id": "A055",
+      "intended": "Maybe both.",
+      "raw_vosk": "maybe both",
+      "critical_tokens": [
+        "maybe",
+        "both"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 662.33
+    },
+    {
+      "id": "A056",
+      "intended": "Sixty-five.",
+      "raw_vosk": "sixty five",
+      "critical_tokens": [
+        "sixty"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 749.03
+    },
+    {
+      "id": "A057",
+      "intended": "Seventy-two.",
+      "raw_vosk": "seventy two",
+      "critical_tokens": [
+        "seventy"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 653.76
+    },
+    {
+      "id": "A058",
+      "intended": "Eighty-five.",
+      "raw_vosk": "eighty five",
+      "critical_tokens": [
+        "eighty"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 511.92
+    },
+    {
+      "id": "A059",
+      "intended": "I'm sixty-nine.",
+      "raw_vosk": "i'm sixty nine",
+      "critical_tokens": [
+        "sixty"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 531.2
+    },
+    {
+      "id": "A060",
+      "intended": "I just turned seventy.",
+      "raw_vosk": "i just turned seventy",
+      "critical_tokens": [
+        "seventy"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 741.94
+    },
+    {
+      "id": "A061",
+      "intended": "I am sixty-four.",
+      "raw_vosk": "i am sixty four",
+      "critical_tokens": [
+        "sixty"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 655.83
+    },
+    {
+      "id": "A062",
+      "intended": "I am eighty-six.",
+      "raw_vosk": "i am eighty six",
+      "critical_tokens": [
+        "eighty"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 635.58
+    },
+    {
+      "id": "A063",
+      "intended": "I'll be sixty-five next month.",
+      "raw_vosk": "i'll be sixty five next month",
+      "critical_tokens": [
+        "sixty"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 843.93
+    },
+    {
+      "id": "A064",
+      "intended": "I'm in my seventies.",
+      "raw_vosk": "i'm in my seventies",
+      "critical_tokens": [
+        "seventies"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 838.91
+    },
+    {
+      "id": "A065",
+      "intended": "Seventy.",
+      "raw_vosk": "seventy",
+      "critical_tokens": [
+        "seventy"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 674.5
+    },
+    {
+      "id": "A066",
+      "intended": "Sixty-eight.",
+      "raw_vosk": "sixty eight",
+      "critical_tokens": [
+        "sixty"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 651.76
+    },
+    {
+      "id": "A067",
+      "intended": "Seventy-four.",
+      "raw_vosk": "seventy four",
+      "critical_tokens": [
+        "seventy"
+      ],
+      "critical_pass": true,
+      "noise": true,
+      "proc_ms": 641.18
+    },
+    {
+      "id": "A068",
+      "intended": "Eighty-one.",
+      "raw_vosk": "eighty one",
+      "critical_tokens": [
+        "eighty"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 543.4
+    },
+    {
+      "id": "A069",
+      "intended": "Fifty-eight.",
+      "raw_vosk": "fifty eight",
+      "critical_tokens": [
+        "fifty"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 562.06
+    },
+    {
+      "id": "A070",
+      "intended": "I'm seventy-five years old.",
+      "raw_vosk": "i'm seventy five years old",
+      "critical_tokens": [
+        "seventy"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 785.33
+    },
+    {
+      "id": "A071",
+      "intended": "Sixty-six.",
+      "raw_vosk": "sixty six",
+      "critical_tokens": [
+        "sixty"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 618.99
+    },
+    {
+      "id": "A072",
+      "intended": "Seventy-nine.",
+      "raw_vosk": "seventy nine",
+      "critical_tokens": [
+        "seventy"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 746.43
+    },
+    {
+      "id": "A073",
+      "intended": "Eighty.",
+      "raw_vosk": "eighty",
+      "critical_tokens": [
+        "eighty"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 643.35
+    },
+    {
+      "id": "A074",
+      "intended": "Sixty-three.",
+      "raw_vosk": "sixty three",
+      "critical_tokens": [
+        "sixty"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 612.62
+    },
+    {
+      "id": "A075",
+      "intended": "Ninety.",
+      "raw_vosk": "ninety",
+      "critical_tokens": [
+        "ninety"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 608.54
+    },
+    {
+      "id": "A076",
+      "intended": "I'm sixty-seven.",
+      "raw_vosk": "i'm sixty seven",
+      "critical_tokens": [
+        "sixty"
+      ],
+      "critical_pass": true,
+      "noise": true,
+      "proc_ms": 680.3
+    },
+    {
+      "id": "A077",
+      "intended": "I'm seventy-one.",
+      "raw_vosk": "i'm seventy one",
+      "critical_tokens": [
+        "seventy"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 585.69
+    },
+    {
+      "id": "A078",
+      "intended": "I'm eighty-two.",
+      "raw_vosk": "i'm eighty two",
+      "critical_tokens": [
+        "eighty"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 562.91
+    },
+    {
+      "id": "A079",
+      "intended": "I prefer not to say.",
+      "raw_vosk": "i prefer not to say",
+      "critical_tokens": [
+        "not"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 783.45
+    },
+    {
+      "id": "A080",
+      "intended": "I'd rather not say my age.",
+      "raw_vosk": "i'd rather not say my age",
+      "critical_tokens": [
+        "not"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 686.22
+    },
+    {
+      "id": "A081",
+      "intended": "Not interested.",
+      "raw_vosk": "not interested",
+      "critical_tokens": [
+        "not",
+        "interested"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 654.36
+    },
+    {
+      "id": "A082",
+      "intended": "No thank you.",
+      "raw_vosk": "no thank you",
+      "critical_tokens": [
+        "no",
+        "thank"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 639.9
+    },
+    {
+      "id": "A083",
+      "intended": "Stop calling.",
+      "raw_vosk": "stop calling",
+      "critical_tokens": [
+        "stop"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 578.62
+    },
+    {
+      "id": "A084",
+      "intended": "Put me on your do not call list.",
+      "raw_vosk": "put me on your do not call list",
+      "critical_tokens": [
+        "do",
+        "not",
+        "call"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 823.19
+    },
+    {
+      "id": "A085",
+      "intended": "Take me off your list.",
+      "raw_vosk": "take me off your list",
+      "critical_tokens": [
+        "off",
+        "list"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 717.5
+    },
+    {
+      "id": "A086",
+      "intended": "Goodbye.",
+      "raw_vosk": "goodbye",
+      "critical_tokens": [
+        "goodbye"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 597.57
+    },
+    {
+      "id": "A087",
+      "intended": "I want to speak to a human.",
+      "raw_vosk": "i want to speak to a human",
+      "critical_tokens": [
+        "human"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 665.54
+    },
+    {
+      "id": "A088",
+      "intended": "Yes, please connect me.",
+      "raw_vosk": "yes please connect me",
+      "critical_tokens": [
+        "yes",
+        "connect"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 762.14
+    },
+    {
+      "id": "A089",
+      "intended": "No, do not connect me.",
+      "raw_vosk": "no do not connect me",
+      "critical_tokens": [
+        "no",
+        "connect"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 845.5
+    },
+    {
+      "id": "A090",
+      "intended": "Actually, I meant Part B.",
+      "raw_vosk": "actually i meant part be",
+      "critical_tokens": [
+        "meant",
+        "part"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 734.68
+    },
+    {
+      "id": "A091",
+      "intended": "I have disability Medicare.",
+      "raw_vosk": "i have disability medicare",
+      "critical_tokens": [
+        "disability",
+        "medicare"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 815.02
+    },
+    {
+      "id": "A092",
+      "intended": "What is the weather today?",
+      "raw_vosk": "what is the weather today",
+      "critical_tokens": [
+        "weather"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 637.32
+    },
+    {
+      "id": "A093",
+      "intended": "I like gardening on weekends.",
+      "raw_vosk": "i like gardening on weekends",
+      "critical_tokens": [
+        "gardening"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 820.38
+    },
+    {
+      "id": "A094",
+      "intended": "Please speak slower.",
+      "raw_vosk": "please speak slower",
+      "critical_tokens": [
+        "slower"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 688.02
+    },
+    {
+      "id": "A095",
+      "intended": "Why are you asking that?",
+      "raw_vosk": "why are you asking that",
+      "critical_tokens": [
+        "why",
+        "asking"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 580.5
+    },
+    {
+      "id": "A096",
+      "intended": "Are you a robot?",
+      "raw_vosk": "are you a robot",
+      "critical_tokens": [
+        "robot"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 572.33
+    },
+    {
+      "id": "A097",
+      "intended": "Wait a second.",
+      "raw_vosk": "wait a second",
+      "critical_tokens": [
+        "wait"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 598.54
+    },
+    {
+      "id": "A098",
+      "intended": "I have to go now.",
+      "raw_vosk": "i have to go now",
+      "critical_tokens": [
+        "go"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 579.38
+    },
+    {
+      "id": "A099",
+      "intended": "My zip code is nine zero two one zero.",
+      "raw_vosk": "my zip code is nine zero two one zero",
+      "critical_tokens": [
+        "zip"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 918.09
+    },
+    {
+      "id": "A100",
+      "intended": "Thank you very much.",
+      "raw_vosk": "thank you very much",
+      "critical_tokens": [
+        "thank"
+      ],
+      "critical_pass": true,
+      "noise": false,
+      "proc_ms": 653.96
+    }
+  ]
+}

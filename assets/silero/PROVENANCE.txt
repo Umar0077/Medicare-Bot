@@ -1,0 +1,4 @@
+Silero VAD v5.1, official upstream model; MIT license in LICENSE.
+Model URL: https://raw.githubusercontent.com/snakers4/silero-vad/v5.1/src/silero_vad/data/silero_vad.onnx
+SHA256: 2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f
+Downloaded for local CPU inference. No voice enrollment, voiceprints or remote inference.
