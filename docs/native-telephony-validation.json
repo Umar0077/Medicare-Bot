@@ -1,0 +1,660 @@
+{
+  "date": "2026-12-03",
+  "baseline_commit": "5514570",
+  "previous_user_server_commit": "1b7ef3b",
+  "source_change": "Optional simulator transport factory only; core/browser/audio configuration unchanged",
+  "python_regressions": {
+    "windows": {
+      "version": "3.12.10",
+      "passed": 288,
+      "seconds": 105.265,
+      "network": "external DNS/connect blocked; loopback permitted"
+    },
+    "ubuntu": {
+      "release": "22.04.5",
+      "python": "3.12.14",
+      "passed": 288,
+      "seconds": 78.043,
+      "network": "Docker --network none; loopback only"
+    }
+  },
+  "javascript_suites_passed": 6,
+  "browser_transport_parity_tests_passed": 6,
+  "baseline_tests_preserved": 280,
+  "new_tests": 8,
+  "prior_untracked_file_preserved": "tests/test_lab_service.py",
+  "native_asterisk_tested": false,
+  "vicidial_http_contract_verified": false,
+  "physical_browser_audio_retested": false,
+  "production_telephony_enabled": false,
+  "matrix": {
+    "synthetic_only": true,
+    "native_asterisk_verified": false,
+    "runs": [
+      {
+        "mode": "loopback_synthetic",
+        "sessions": 1,
+        "scenario": "optout",
+        "wires": [
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          }
+        ],
+        "capacity_after_cleanup": {
+          "active": 0,
+          "pending": 0,
+          "providers": 0,
+          "queued": 0
+        },
+        "elapsed_ms": 1347.24,
+        "native_asterisk_verified": false,
+        "caller_audibility_verified": false,
+        "external_connections": false,
+        "production_enabled": false
+      },
+      {
+        "mode": "loopback_synthetic",
+        "sessions": 5,
+        "scenario": "optout",
+        "wires": [
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          }
+        ],
+        "capacity_after_cleanup": {
+          "active": 0,
+          "pending": 0,
+          "providers": 0,
+          "queued": 0
+        },
+        "elapsed_ms": 1250.89,
+        "native_asterisk_verified": false,
+        "caller_audibility_verified": false,
+        "external_connections": false,
+        "production_enabled": false
+      },
+      {
+        "mode": "loopback_synthetic",
+        "sessions": 10,
+        "scenario": "optout",
+        "wires": [
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          }
+        ],
+        "capacity_after_cleanup": {
+          "active": 0,
+          "pending": 0,
+          "providers": 0,
+          "queued": 0
+        },
+        "elapsed_ms": 1550.29,
+        "native_asterisk_verified": false,
+        "caller_audibility_verified": false,
+        "external_connections": false,
+        "production_enabled": false
+      },
+      {
+        "mode": "loopback_synthetic",
+        "sessions": 1,
+        "scenario": "refusal",
+        "wires": [
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          }
+        ],
+        "capacity_after_cleanup": {
+          "active": 0,
+          "pending": 0,
+          "providers": 0,
+          "queued": 0
+        },
+        "elapsed_ms": 1246.15,
+        "native_asterisk_verified": false,
+        "caller_audibility_verified": false,
+        "external_connections": false,
+        "production_enabled": false
+      },
+      {
+        "mode": "loopback_synthetic",
+        "sessions": 5,
+        "scenario": "refusal",
+        "wires": [
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          }
+        ],
+        "capacity_after_cleanup": {
+          "active": 0,
+          "pending": 0,
+          "providers": 0,
+          "queued": 0
+        },
+        "elapsed_ms": 1698.08,
+        "native_asterisk_verified": false,
+        "caller_audibility_verified": false,
+        "external_connections": false,
+        "production_enabled": false
+      },
+      {
+        "mode": "loopback_synthetic",
+        "sessions": 10,
+        "scenario": "refusal",
+        "wires": [
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          }
+        ],
+        "capacity_after_cleanup": {
+          "active": 0,
+          "pending": 0,
+          "providers": 0,
+          "queued": 0
+        },
+        "elapsed_ms": 1760.43,
+        "native_asterisk_verified": false,
+        "caller_audibility_verified": false,
+        "external_connections": false,
+        "production_enabled": false
+      },
+      {
+        "mode": "loopback_synthetic",
+        "sessions": 1,
+        "scenario": "handoff",
+        "wires": [
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          }
+        ],
+        "capacity_after_cleanup": {
+          "active": 0,
+          "pending": 0,
+          "providers": 0,
+          "queued": 0
+        },
+        "elapsed_ms": 1861.47,
+        "native_asterisk_verified": false,
+        "caller_audibility_verified": false,
+        "external_connections": false,
+        "production_enabled": false
+      },
+      {
+        "mode": "loopback_synthetic",
+        "sessions": 5,
+        "scenario": "handoff",
+        "wires": [
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          }
+        ],
+        "capacity_after_cleanup": {
+          "active": 0,
+          "pending": 0,
+          "providers": 0,
+          "queued": 0
+        },
+        "elapsed_ms": 2362.58,
+        "native_asterisk_verified": false,
+        "caller_audibility_verified": false,
+        "external_connections": false,
+        "production_enabled": false
+      },
+      {
+        "mode": "loopback_synthetic",
+        "sessions": 10,
+        "scenario": "handoff",
+        "wires": [
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          }
+        ],
+        "capacity_after_cleanup": {
+          "active": 0,
+          "pending": 0,
+          "providers": 0,
+          "queued": 0
+        },
+        "elapsed_ms": 2534.18,
+        "native_asterisk_verified": false,
+        "caller_audibility_verified": false,
+        "external_connections": false,
+        "production_enabled": false
+      }
+    ]
+  },
+  "limitations": [
+    "Synthetic provider transcripts and tone TTS; not cloud recognition or voice licensing validation",
+    "Socket receipt and local paced drain do not prove caller audibility",
+    "Installed Asterisk topology and VICIdial response grammar require administrator evidence",
+    "Read-only ONNX runtime uses an in-memory telemetry identifier; no model download or external connection occurred"
+  ],
+  "final_strengthened_speech_test": {
+    "ubuntu_tests_passed": 8,
+    "ubuntu_seconds": 89.758,
+    "checks": [
+      "PCM8k over TCP restored to PCM16k",
+      "Real Stable Silero speech onset and end",
+      "No silence opening"
+    ]
+  },
+  "additional_parallel_load_run": {
+    "windows_passed": 7,
+    "windows_failed": 1,
+    "seconds": 99.38,
+    "failure": "test_concurrent_tcp_sessions: response_playout/session_ended_before_expected_event",
+    "context": "Windows and Ubuntu diagnostic suites running simultaneously; event-loop slow callback warnings up to 453 ms",
+    "root_cause_status": "Timing/load sensitivity observed; precise cause not established; no deadline or conversation-engine change made",
+    "production_capacity_claim": false
+  },
+  "final_sequential_windows_regression": {
+    "passed": 288,
+    "seconds": 100.387,
+    "external_network_blocked": true,
+    "includes_strengthened_speech_test": true
+  }
+}

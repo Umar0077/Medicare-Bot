@@ -100,7 +100,7 @@ def services_for(transport):
     return services,clients
 
 
-async def run_one(config,registry,*,scenario='optout',bot_first=True):
+async def run_one(config,registry,*,scenario='optout',bot_first=True,transport_factory=SimulationTransport):
     if scenario not in ('optout','handoff','refusal'): raise ValueError('Unknown synthetic scenario')
     validate_required_assets()
     identity=CallIdentity(); owner=None
@@ -108,7 +108,7 @@ async def run_one(config,registry,*,scenario='optout',bot_first=True):
     record=CallRecord(identity)
     journal=SyntheticJournal(max_events=config.max_events); control=SimulatedRemoteAgentControl(identity,registry)
     lifecycle=CallLifecycle(record,control,journal,config)
-    transport=SimulationTransport(identity,owner,registry,lifecycle,config,clock=VirtualClock(),bot_first=bot_first)
+    transport=transport_factory(identity,owner,registry,lifecycle,config,clock=VirtualClock(),bot_first=bot_first)
     try: services,clients=services_for(transport); session=ConversationSession(services)
     except BaseException:
         if owner is not None: registry.release(identity.internal_id,owner)
