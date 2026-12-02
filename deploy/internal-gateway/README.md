@@ -1,5 +1,10 @@
 # Lisa persistent internal telephone gateway
 
+For the systemd 249 `ExecStartPre` credential failure at `c20563c`, see
+[the targeted startup repair, verification and rollback](systemd-249-startup-fix.md).
+Credential/model validation runs inside `ExecStart`, before listener startup and
+`READY=1`. Do not add credential-consuming `ExecStartPre` commands on systemd 249.
+
 Prepared from baseline `a0d49bd`. This adds a separate, persistent service; it does
 not start/replace the browser, replay a conversation script, originate a call,
 reload Asterisk, or connect to VICIdial. No installation was performed by this task.
