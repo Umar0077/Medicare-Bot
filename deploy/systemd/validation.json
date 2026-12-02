@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-03",
+  "baseline_commit": "1b7ef3b",
+  "status": "prepared_not_deployed",
+  "target": {
+    "project": "/opt/medicare-lab/voicebot",
+    "os": "Ubuntu 22.04.5",
+    "python": "3.12.14",
+    "bind": "127.0.0.1",
+    "port": 8380,
+    "user": "medicare-lab"
+  },
+  "checks": {
+    "windows_python": {
+      "passed": 280,
+      "existing_preserved": 275,
+      "seconds": 82.138
+    },
+    "javascript": [
+      {
+        "suite": "phase8_browser_unit",
+        "exit": 0
+      },
+      {
+        "suite": "phase9_microphone_ui",
+        "exit": 0
+      },
+      {
+        "suite": "phase10_microphone_ui",
+        "exit": 0
+      },
+      {
+        "suite": "speaker_microphone_ui",
+        "exit": 0
+      },
+      {
+        "suite": "bot_first_ui",
+        "exit": 0
+      },
+      {
+        "suite": "quiet_speech_ui",
+        "exit": 0
+      }
+    ],
+    "ubuntu_profile_tests": 5,
+    "ubuntu_systemd_verify": "PASS, systemd 249.11, units copied to root-owned 0644 files",
+    "ubuntu_nonroot_preflight": "PASS, UID 10001, synthetic credential directory, real local models, network disabled"
+  },
+  "pending_target_verification": [
+    "systemd credential handoff and actual sandbox enforcement",
+    "startup and local HTTP health with approved credentials",
+    "restart/stop/resource-limit behavior",
+    "SSH tunnel and physical browser validation",
+    "boot persistence after separately planned restart"
+  ],
+  "production_telephony_enabled": false,
+  "installed_or_started_service": false,
+  "existing_tracked_files_modified": false,
+  "new_files": [
+    "deploy/systemd/README.md",
+    "deploy/systemd/application.env.example",
+    "deploy/systemd/healthcheck.py",
+    "deploy/systemd/journald-medicare-lab.conf.example",
+    "deploy/systemd/medicare-voicebot-lab-health.service",
+    "deploy/systemd/medicare-voicebot-lab-health.timer",
+    "deploy/systemd/medicare-voicebot-lab.service",
+    "deploy/systemd/run_lab.py",
+    "deploy/systemd/validation.json",
+    "tests/test_lab_service.py"
+  ]
+}

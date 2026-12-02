@@ -1,0 +1,9 @@
+# Install only as /etc/systemd/journald@medicare-lab.conf.
+# Does not change the global journal or other applications' retention.
+[Journal]
+Storage=persistent
+SystemMaxUse=100M
+RuntimeMaxUse=20M
+MaxRetentionSec=7day
+MaxFileSec=1day
+ForwardToSyslog=no

@@ -1,0 +1,63 @@
+[Unit]
+Description=Medicare Voice Bot - isolated browser test application
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=4
+
+[Service]
+Type=exec
+User=medicare-lab
+Group=medicare-lab
+WorkingDirectory=/opt/medicare-lab/voicebot
+EnvironmentFile=/etc/medicare-voicebot-lab/application.env
+LoadCredential=deepgram:/etc/medicare-voicebot-lab/credentials/deepgram
+LoadCredential=campaign_admin:/etc/medicare-voicebot-lab/credentials/campaign_admin
+LoadCredential=openrouter:/etc/medicare-voicebot-lab/credentials/openrouter
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+Environment=HOME=/var/lib/medicare-voicebot-lab
+ExecStart=/opt/medicare-lab/voicebot/.venv/bin/python /opt/medicare-lab/voicebot/deploy/systemd/run_lab.py
+ExecStartPost=/opt/medicare-lab/voicebot/.venv/bin/python /opt/medicare-lab/voicebot/deploy/systemd/healthcheck.py --wait 90
+Restart=on-failure
+RestartSec=10
+RestartPreventExitStatus=78
+TimeoutStartSec=120
+TimeoutStopSec=45
+KillSignal=SIGTERM
+KillMode=control-group
+UMask=0077
+StateDirectory=medicare-voicebot-lab
+StateDirectoryMode=0700
+RuntimeDirectory=medicare-voicebot-lab
+RuntimeDirectoryMode=0700
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LimitNOFILE=4096
+LimitCORE=0
+TasksMax=128
+CPUQuota=200%
+MemoryHigh=1536M
+MemoryMax=2G
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=medicare-voicebot-lab
+LogNamespace=medicare-lab
+LogRateLimitIntervalSec=30s
+LogRateLimitBurst=200
+
+[Install]
+WantedBy=multi-user.target

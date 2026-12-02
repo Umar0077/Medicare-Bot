@@ -1,0 +1,21 @@
+[Unit]
+Description=Loopback health check for Medicare browser lab
+After=medicare-voicebot-lab.service
+ConditionPathExists=/run/medicare-voicebot-lab
+
+[Service]
+Type=oneshot
+User=medicare-lab
+Group=medicare-lab
+ExecStart=/opt/medicare-lab/voicebot/.venv/bin/python /opt/medicare-lab/voicebot/deploy/systemd/healthcheck.py
+TimeoutStartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET
+MemoryMax=128M
+TasksMax=16
+LimitCORE=0
+LogNamespace=medicare-lab

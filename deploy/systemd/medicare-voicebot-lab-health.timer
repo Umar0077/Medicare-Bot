@@ -1,0 +1,11 @@
+[Unit]
+Description=Check isolated Medicare browser lab once per minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=medicare-voicebot-lab-health.service
+
+[Install]
+WantedBy=timers.target
