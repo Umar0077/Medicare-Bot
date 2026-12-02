@@ -136,9 +136,9 @@ async def run_one(config,registry,*,scenario='optout',bot_first=True,transport_f
         await wait(lambda:clients and clients[-1].connected,'stt_connected')
         count=0
         if bot_first:
-            await wait(lambda:transport.playout.completed>=1,'first_playout');count=1
+            await wait(lambda:transport.turn_completed(1),'first_playout');count=1
         else:
-            await transport.submit_transcript('Hello');await wait(lambda:transport.playout.completed>=1,'first_playout');count=1
+            await transport.submit_transcript('Hello');await wait(lambda:transport.turn_completed(1),'first_playout');count=1
         # Include a real framed narrowband input burst through the resampler and
         # stable neural microphone. It is silence, so cannot create consent.
         kind=0x10 if config.sample_rate==8000 else 0x12
@@ -147,7 +147,10 @@ async def run_one(config,registry,*,scenario='optout',bot_first=True,transport_f
         if scenario=='refusal': script=["I'm doing well",'No']
         for phrase in script:
             await transport.submit_transcript(phrase)
-            count+=1; await wait(lambda:transport.playout.completed>=count,'response_playout')
+            # Drain completion precedes delivery of the completion input to the core.
+            # Also wait for listening so the next script line cannot cancel a
+            # speak task still unwinding after acknowledgment consumption.
+            count+=1; await wait(lambda:transport.turn_completed(count),'response_playout')
         await asyncio.wait_for(task,config.initialization_timeout+3)
         if scenario=='handoff':
             await lifecycle.observe(CallEvent(uuid4(),identity.internal_id,'handoff_complete',time.monotonic(),

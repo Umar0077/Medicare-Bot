@@ -1,0 +1,897 @@
+{
+  "date": "2026-12-03",
+  "reviewed_commit": "405f3d0",
+  "scope": [
+    "isolated native Asterisk AudioSocket",
+    "79791 routing architecture",
+    "mocked VICIdial 25003 and synthetic endpoint"
+  ],
+  "native_runtime": {
+    "os": "Ubuntu 22.04.5",
+    "python": "3.12.14",
+    "asterisk": "18.10.0",
+    "user": "10001:10001",
+    "network": "none",
+    "rootfs": "read-only",
+    "limits": {
+      "cpus": 2,
+      "memory": "2g",
+      "pids": 256
+    },
+    "host_ports_published": false,
+    "production_services_accessed": false
+  },
+  "asterisk_source_sha256": "6bf59b8ef05c3c245c36d3e1916e843891d6af716e951a1c32453fc16e70eb12",
+  "native_results": {
+    "isolated_native_asterisk": true,
+    "external_network": false,
+    "production_enabled": false,
+    "results": [
+      {
+        "scenario": "optout",
+        "rx_wire_bytes": 23275,
+        "tx_pcm_bytes": 8000,
+        "tx_sha256": "289b2948d6f837b0f12743ce3260e703a4764eb672b8a370fcd399ad7cfe9aeb",
+        "tx_energy": 2853773324.0,
+        "input_frames": 45,
+        "completions": 2,
+        "outcome": "DO_NOT_CALL",
+        "handoff": "not_requested",
+        "mock_reply": null,
+        "cleanup": {
+          "tasks": "completed",
+          "media": "completed",
+          "decoder": "completed",
+          "input_resampler": "completed",
+          "output_resampler": "completed",
+          "input_framer": "completed",
+          "output_framer": "completed",
+          "playout": "completed",
+          "control": "completed",
+          "tts": "completed",
+          "stt_0": "completed"
+        },
+        "capacity": {
+          "active": 0,
+          "pending": 0,
+          "providers": 0,
+          "queued": 0
+        },
+        "production_enabled": false,
+        "asterisk": "No ethernet interface found for seeding global EID. You will have to set it manually.\nAsterisk 18.10.0 built by root @ buildkitsandbox on a x86_64 running Linux on 2026-12-02 22:06:22 UTC",
+        "gateway_port": 34211,
+        "ingress": "79791@lab-ingress",
+        "closer": "25003@lab-closer",
+        "incoming_audio": {
+          "samples": 11680,
+          "rate": 8000,
+          "rms": 1767.69,
+          "tone_hz": 660,
+          "pcm_energy": 36496905503.0,
+          "energy_fraction": 0.9739
+        },
+        "outgoing_audio": {
+          "samples": 11680,
+          "rate": 8000,
+          "rms": 494.3,
+          "tone_hz": 440,
+          "pcm_energy": 2853773324.0,
+          "energy_fraction": 0.9509
+        },
+        "closer_audio": {
+          "samples": 8000,
+          "rate": 8000,
+          "rms": 1767.72,
+          "tone_hz": 880,
+          "pcm_energy": 24998618240.0,
+          "energy_fraction": 1.0
+        },
+        "active_channels_after": 0,
+        "native_vicidial_transfer_verified": false,
+        "outgoing_energy_ratio": 1.0
+      },
+      {
+        "scenario": "refusal",
+        "rx_wire_bytes": 20368,
+        "tx_pcm_bytes": 9600,
+        "tx_sha256": "b0ac19b6257bc2288f29e76d85ead4fd434a0acac8651f2ebef9ed0b37f4f53d",
+        "tx_energy": 3416985978.0,
+        "input_frames": 39,
+        "completions": 3,
+        "outcome": "NOT_INTERESTED",
+        "handoff": "not_requested",
+        "mock_reply": null,
+        "cleanup": {
+          "tasks": "completed",
+          "media": "completed",
+          "decoder": "completed",
+          "input_resampler": "completed",
+          "output_resampler": "completed",
+          "input_framer": "completed",
+          "output_framer": "completed",
+          "playout": "completed",
+          "control": "completed",
+          "tts": "completed",
+          "stt_0": "completed"
+        },
+        "capacity": {
+          "active": 0,
+          "pending": 0,
+          "providers": 0,
+          "queued": 0
+        },
+        "production_enabled": false,
+        "asterisk": "No ethernet interface found for seeding global EID. You will have to set it manually.\nAsterisk 18.10.0 built by root @ buildkitsandbox on a x86_64 running Linux on 2026-12-02 22:06:22 UTC",
+        "gateway_port": 39851,
+        "ingress": "79791@lab-ingress",
+        "closer": "25003@lab-closer",
+        "incoming_audio": {
+          "samples": 10240,
+          "rate": 8000,
+          "rms": 1767.75,
+          "tone_hz": 660,
+          "pcm_energy": 31999305994.0,
+          "energy_fraction": 0.9892
+        },
+        "outgoing_audio": {
+          "samples": 10240,
+          "rate": 8000,
+          "rms": 577.66,
+          "tone_hz": 440,
+          "pcm_energy": 3416985978.0,
+          "energy_fraction": 0.9293
+        },
+        "closer_audio": {
+          "samples": 8000,
+          "rate": 8000,
+          "rms": 1767.72,
+          "tone_hz": 880,
+          "pcm_energy": 24998618240.0,
+          "energy_fraction": 1.0
+        },
+        "active_channels_after": 0,
+        "native_vicidial_transfer_verified": false,
+        "outgoing_energy_ratio": 1.0
+      },
+      {
+        "scenario": "handoff",
+        "rx_wire_bytes": 33934,
+        "tx_pcm_bytes": 19200,
+        "tx_sha256": "63411d8178248d0a77c1c28167bc6a7dfdb4ff5cacfcf4c9a2a5e7430c9cda53",
+        "tx_energy": 6833971956.0,
+        "input_frames": 65,
+        "completions": 6,
+        "outcome": "TRANSFER_READY",
+        "handoff": "pending",
+        "mock_reply": {
+          "lab_schema": 1,
+          "result": "accepted",
+          "destination": "25003",
+          "answered": false,
+          "caller_connected": false
+        },
+        "cleanup": {
+          "tasks": "completed",
+          "media": "completed",
+          "decoder": "completed",
+          "input_resampler": "completed",
+          "output_resampler": "completed",
+          "input_framer": "completed",
+          "output_framer": "completed",
+          "playout": "completed",
+          "control": "completed",
+          "tts": "completed",
+          "stt_0": "completed"
+        },
+        "capacity": {
+          "active": 0,
+          "pending": 0,
+          "providers": 0,
+          "queued": 0
+        },
+        "production_enabled": false,
+        "asterisk": "No ethernet interface found for seeding global EID. You will have to set it manually.\nAsterisk 18.10.0 built by root @ buildkitsandbox on a x86_64 running Linux on 2026-12-02 22:06:22 UTC",
+        "gateway_port": 36213,
+        "ingress": "79791@lab-ingress",
+        "closer": "25003@lab-closer",
+        "incoming_audio": {
+          "samples": 16160,
+          "rate": 8000,
+          "rms": 1767.7,
+          "tone_hz": 660,
+          "pcm_energy": 50496379978.0,
+          "energy_fraction": 0.993
+        },
+        "outgoing_audio": {
+          "samples": 16160,
+          "rate": 8000,
+          "rms": 650.3,
+          "tone_hz": 440,
+          "pcm_energy": 6833971956.0,
+          "energy_fraction": 0.9057
+        },
+        "closer_audio": {
+          "samples": 8000,
+          "rate": 8000,
+          "rms": 1767.72,
+          "tone_hz": 880,
+          "pcm_energy": 24998618240.0,
+          "energy_fraction": 1.0
+        },
+        "active_channels_after": 0,
+        "native_vicidial_transfer_verified": false,
+        "outgoing_energy_ratio": 1.0
+      }
+    ]
+  },
+  "timing_fix": {
+    "before": "Delayed acknowledgment regression fails on 405f3d0: script_advanced_before_core_consumed_playout_completion",
+    "after": "Both completion consumption and matching listening generation are required",
+    "delay_ms": 80,
+    "timeout_changes": false,
+    "conversation_engine_changes": false,
+    "intermediate_failure": "Waiting for consumption alone also fails a deterministic delayed-listening regression: script_advanced_before_core_listening_transition",
+    "listening_delay_ms": 80,
+    "final_result": "Delayed completion and delayed listening regression passes; three native scenarios and 48 loopback sessions pass with complete terminal output"
+  },
+  "python_regression": {
+    "ubuntu": {
+      "passed": 291,
+      "seconds": 101.869
+    },
+    "windows_parallel_load": {
+      "run": 291,
+      "errors": 2,
+      "seconds": 211.11,
+      "stages": [
+        "first_playout deadline",
+        "response_playout deadline"
+      ]
+    },
+    "windows_focused_recheck": {
+      "passed": 2,
+      "seconds": 24.651
+    },
+    "ubuntu_final": {
+      "passed": 291,
+      "seconds": 77.933,
+      "both_completion_and_listening_required": true
+    },
+    "windows_intermediate_sequential": {
+      "passed": 291,
+      "seconds": 134.499,
+      "note": "Before adding the matching listening generation condition"
+    },
+    "windows_final": {
+      "passed": 291,
+      "seconds": 124.109,
+      "both_completion_and_listening_required": true,
+      "external_network_blocked": true
+    }
+  },
+  "javascript_suites_passed": 6,
+  "browser_parity_tests": 6,
+  "protected_ports": [
+    8380,
+    9021,
+    9022,
+    9023
+  ],
+  "production_ingress_status": "79791 wildcard resolves to previous bot 77777; collision must be reviewed, no override made",
+  "production_closer_status": "25003 wildcard context exists; native VICIdial transfer remains unverified",
+  "native_vicidial_wire_grammar_verified": false,
+  "production_customer_calls_enabled": false,
+  "preexisting_untracked_file_preserved": "tests/test_lab_service.py",
+  "final_loopback_matrix": {
+    "synthetic_only": true,
+    "native_asterisk_verified": false,
+    "runs": [
+      {
+        "mode": "loopback_synthetic",
+        "sessions": 1,
+        "scenario": "optout",
+        "wires": [
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          }
+        ],
+        "capacity_after_cleanup": {
+          "active": 0,
+          "pending": 0,
+          "providers": 0,
+          "queued": 0
+        },
+        "elapsed_ms": 1344.15,
+        "native_asterisk_verified": false,
+        "caller_audibility_verified": false,
+        "external_connections": false,
+        "production_enabled": false
+      },
+      {
+        "mode": "loopback_synthetic",
+        "sessions": 5,
+        "scenario": "optout",
+        "wires": [
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          }
+        ],
+        "capacity_after_cleanup": {
+          "active": 0,
+          "pending": 0,
+          "providers": 0,
+          "queued": 0
+        },
+        "elapsed_ms": 1908.0,
+        "native_asterisk_verified": false,
+        "caller_audibility_verified": false,
+        "external_connections": false,
+        "production_enabled": false
+      },
+      {
+        "mode": "loopback_synthetic",
+        "sessions": 10,
+        "scenario": "optout",
+        "wires": [
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 8075,
+            "output_frames": 25,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          }
+        ],
+        "capacity_after_cleanup": {
+          "active": 0,
+          "pending": 0,
+          "providers": 0,
+          "queued": 0
+        },
+        "elapsed_ms": 2990.8,
+        "native_asterisk_verified": false,
+        "caller_audibility_verified": false,
+        "external_connections": false,
+        "production_enabled": false
+      },
+      {
+        "mode": "loopback_synthetic",
+        "sessions": 1,
+        "scenario": "refusal",
+        "wires": [
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          }
+        ],
+        "capacity_after_cleanup": {
+          "active": 0,
+          "pending": 0,
+          "providers": 0,
+          "queued": 0
+        },
+        "elapsed_ms": 1236.17,
+        "native_asterisk_verified": false,
+        "caller_audibility_verified": false,
+        "external_connections": false,
+        "production_enabled": false
+      },
+      {
+        "mode": "loopback_synthetic",
+        "sessions": 5,
+        "scenario": "refusal",
+        "wires": [
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          }
+        ],
+        "capacity_after_cleanup": {
+          "active": 0,
+          "pending": 0,
+          "providers": 0,
+          "queued": 0
+        },
+        "elapsed_ms": 1809.53,
+        "native_asterisk_verified": false,
+        "caller_audibility_verified": false,
+        "external_connections": false,
+        "production_enabled": false
+      },
+      {
+        "mode": "loopback_synthetic",
+        "sessions": 10,
+        "scenario": "refusal",
+        "wires": [
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 9690,
+            "output_frames": 30,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          }
+        ],
+        "capacity_after_cleanup": {
+          "active": 0,
+          "pending": 0,
+          "providers": 0,
+          "queued": 0
+        },
+        "elapsed_ms": 3329.06,
+        "native_asterisk_verified": false,
+        "caller_audibility_verified": false,
+        "external_connections": false,
+        "production_enabled": false
+      },
+      {
+        "mode": "loopback_synthetic",
+        "sessions": 1,
+        "scenario": "handoff",
+        "wires": [
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          }
+        ],
+        "capacity_after_cleanup": {
+          "active": 0,
+          "pending": 0,
+          "providers": 0,
+          "queued": 0
+        },
+        "elapsed_ms": 2021.25,
+        "native_asterisk_verified": false,
+        "caller_audibility_verified": false,
+        "external_connections": false,
+        "production_enabled": false
+      },
+      {
+        "mode": "loopback_synthetic",
+        "sessions": 5,
+        "scenario": "handoff",
+        "wires": [
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          }
+        ],
+        "capacity_after_cleanup": {
+          "active": 0,
+          "pending": 0,
+          "providers": 0,
+          "queued": 0
+        },
+        "elapsed_ms": 2048.66,
+        "native_asterisk_verified": false,
+        "caller_audibility_verified": false,
+        "external_connections": false,
+        "production_enabled": false
+      },
+      {
+        "mode": "loopback_synthetic",
+        "sessions": 10,
+        "scenario": "handoff",
+        "wires": [
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          },
+          {
+            "input_bytes": 1634,
+            "output_bytes": 19380,
+            "output_frames": 60,
+            "payload_match": true,
+            "closed": true,
+            "tasks_finished": true,
+            "error": null
+          }
+        ],
+        "capacity_after_cleanup": {
+          "active": 0,
+          "pending": 0,
+          "providers": 0,
+          "queued": 0
+        },
+        "elapsed_ms": 2156.59,
+        "native_asterisk_verified": false,
+        "caller_audibility_verified": false,
+        "external_connections": false,
+        "production_enabled": false
+      }
+    ]
+  },
+  "files_changed": [
+    "telephony/session.py",
+    "telephony/simulator.py",
+    "telephony/diagnostics.py",
+    "telephony/native_lab.py",
+    "scripts/verify_native_asterisk.py",
+    "tests/test_native_lab.py",
+    "deploy/native-lab/Dockerfile",
+    "deploy/native-lab/routing-review.json",
+    "deploy/native-lab/README.md",
+    "deploy/native-lab/validation.json"
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "production_changes_authorized": false,
+  "evidence_source": "User-supplied server dialplan inspection, December 3 2026",
+  "protected_services": {
+    "lisa_browser_loopback_port": 8380,
+    "existing_audiosocket_ports": [9021, 9022, 9023]
+  },
+  "ingress": {
+    "intended_extension": "79791",
+    "current_resolution": "Existing wildcard ingress routes to previous bot extension 77777",
+    "exact_pattern": null,
+    "source_context": null,
+    "include_chain": null,
+    "production_readiness": "blocked_by_route_collision",
+    "isolated_test_context": "lab-ingress",
+    "isolated_test_includes_production_contexts": false
+  },
+  "closer": {
+    "intended_extension": "25003",
+    "existing_wildcard_transfer_context": true,
+    "exact_pattern": null,
+    "context_name": null,
+    "native_vicidial_transfer_verified": false,
+    "isolated_test_context": "lab-closer",
+    "isolated_test_endpoint": "Synthetic 880 Hz tone; no agent or trunk"
+  },
+  "gateway": {
+    "bind": "127.0.0.1",
+    "port": 0,
+    "allocation": "OS-assigned ephemeral, rejects protected service ports",
+    "runtime": "non-root disposable container with --network none and no host ports",
+    "live_call_control": false
+  }
+}

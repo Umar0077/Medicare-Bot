@@ -34,6 +34,7 @@ def failure_report(transport,stage,reason,task=None):
                      'microphone':dict(transport.microphone_initialization)},
         'core':{k:state.get(k) for k in ('session_epoch','introduction_started','generation_id','packets_rx','stt_conn_status','turn_phase')},
         'media':{'generation':transport.playout.generation,'ended_generation':transport.ended_generation,
+                 'listening_generation':transport.listening_generation,
                  'speech_generations':sorted(transport.speech_generations),
                  'decoded_segments':transport.decoded_segments,'decoded_pcm_bytes':transport.decoded_pcm_bytes,
                  'decode_failures':transport.decode_failures,'generation_changes':transport.generation_changes,

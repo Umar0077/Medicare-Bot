@@ -35,6 +35,13 @@ class SimulationTransport:
         self.decoded_segments=self.decoded_pcm_bytes=self.decode_failures=0
         self.generation_changes=self.audio_end_events=0
         self.completion_enqueued=self.completion_received=0
+        self.listening_generation=None
+
+    def turn_completed(self, count):
+        # The core may consume an acknowledgment before speak_text has unwound.
+        # Scripted input must also wait for its real listening transition.
+        return (self.completion_received>=count and self.ended_generation is not None
+                and self.listening_generation==self.ended_generation)
 
     async def _put(self,message):
         if self.closed: return
@@ -121,7 +128,9 @@ class SimulationTransport:
         if (self.opened and self.providers_ready and self.models_ready
                 and self.lifecycle.record.state==CallState.PREPARING): await self.lifecycle.ready()
         action=payload.get('action')
+        if action=='listening': self.listening_generation=self.playout.generation
         if action in {'generation','stop_playback'}:
+            self.listening_generation=None
             self.generation_changes+=1
             generation=payload['generation_id']
             if generation>=self.playout.generation:
