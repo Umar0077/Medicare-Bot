@@ -1,0 +1,80 @@
+{
+  "date": "2026-12-03",
+  "baseline_commit": "a0d49bd",
+  "implementation": "persistent internal AudioSocket gateway; no scripted dialogue",
+  "files_added": [
+    "telephony/internal_gateway.py",
+    "tests/test_internal_gateway.py",
+    "deploy/internal-gateway/run.py",
+    "deploy/internal-gateway/control.py",
+    "deploy/internal-gateway/gateway.env.example",
+    "deploy/internal-gateway/medicare-telephone-gateway.service",
+    "deploy/internal-gateway/README.md",
+    "deploy/internal-gateway/validation.json"
+  ],
+  "existing_files_modified": [],
+  "focused_tests": {
+    "ubuntu_22_04_python_3_12_14": {
+      "passed": 10,
+      "seconds": 5.857
+    },
+    "windows_python_3_12_10": {
+      "passed": 9,
+      "skipped": 1,
+      "skip_reason": "Linux UNIX control socket test executed on Ubuntu",
+      "seconds": 4.814
+    },
+    "browser_transport_parity": {
+      "passed": 6,
+      "seconds": 7.947
+    }
+  },
+  "service_checks": {
+    "systemd_249_unit_syntax": "passed",
+    "nonroot_asset_credential_format_and_bind_preflight": "passed with fictional credential, UID 10001, --network none",
+    "entrypoint_cycles": 2,
+    "readiness_watchdog_private_control_and_sigterm": "passed",
+    "actual_systemd_boot_tested": false
+  },
+  "provider_configuration": {
+    "stt": "Deepgram Nova-3",
+    "tts": "Edge TTS en-US-EmmaNeural",
+    "rate": "+20%",
+    "openrouter": "not configured",
+    "pipeline": "Stable; Quiet Speech remains browser-only"
+  },
+  "admission": {
+    "transport": "private UNIX socket with peer UID check",
+    "socket_mode": "0600",
+    "runtime_directory_mode": "0700",
+    "uuid": "single-use UUIDv4, 60 seconds",
+    "default_capacity": 2,
+    "default_session_limit_seconds": 180,
+    "handshake_seconds": 3,
+    "repeated_active_revoke": "verified idempotent; no leaked reservations"
+  },
+  "proposed_endpoint": "127.0.0.1:9024",
+  "server_port_availability_verified": false,
+  "protected_ports": [
+    8380,
+    9021,
+    9022,
+    9023
+  ],
+  "cloud_calls_during_verification": false,
+  "live_vicidial_control": false,
+  "server_services_changed": false,
+  "installed_or_deployed": false,
+  "not_repeated": [
+    "Existing 48-session native/loopback matrix",
+    "Unmodified full 291-test baseline suite",
+    "Physical/cloud speech acceptance"
+  ],
+  "pending": [
+    "Authorized isolated route separate from existing 79791 to 77777 wildcard",
+    "Server-side 9024 availability and service account file access",
+    "Real systemd credential/start/reboot/resource-limit acceptance",
+    "Authorized Nova-3 speech recognition and Emma playback/echo/latency acceptance",
+    "Native VICIdial contracts and provider licensing/DNC prerequisites before any customer calling"
+  ]
+}

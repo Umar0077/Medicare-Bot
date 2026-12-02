@@ -1,0 +1,61 @@
+[Unit]
+Description=Medicare Lisa - authorized internal telephone test gateway
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=4
+
+[Service]
+Type=notify
+NotifyAccess=main
+WatchdogSec=30
+User=medicare-gateway
+Group=medicare-gateway
+WorkingDirectory=/opt/medicare-lab/voicebot
+EnvironmentFile=/etc/medicare-telephone-gateway/gateway.env
+LoadCredential=deepgram:/etc/medicare-telephone-gateway/credentials/deepgram
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+Environment=HOME=/var/lib/medicare-telephone-gateway
+ExecStartPre=/opt/medicare-lab/voicebot/.venv/bin/python /opt/medicare-lab/voicebot/deploy/internal-gateway/run.py --check
+ExecStart=/opt/medicare-lab/voicebot/.venv/bin/python /opt/medicare-lab/voicebot/deploy/internal-gateway/run.py
+Restart=on-failure
+RestartSec=10
+RestartPreventExitStatus=78
+TimeoutStartSec=30
+TimeoutStopSec=30
+KillMode=control-group
+UMask=0077
+RuntimeDirectory=medicare-telephone-gateway
+RuntimeDirectoryMode=0700
+StateDirectory=medicare-telephone-gateway
+StateDirectoryMode=0700
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LimitNOFILE=512
+LimitCORE=0
+TasksMax=128
+CPUQuota=200%
+MemoryHigh=768M
+MemoryMax=1G
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=medicare-telephone-gateway
+LogRateLimitIntervalSec=30s
+LogRateLimitBurst=30
+
+[Install]
+WantedBy=multi-user.target
