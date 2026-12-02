@@ -1,0 +1,12 @@
+Authorized synthetic speech only; no participant or microphone recordings.
+Format: NumPy float32 mono audio, 16000 Hz. Synthesized through existing Edge TTS.
+Voice: en-US-EmmaNeural. Production voice/rate were not modified.
+
+refinement_no.npy: "No." Existing Phase 9 synthetic fixture, normal synthesis rate.
+refinement_slow.npy: "I have Medicare Part A and Part B, and I am seventy four years old."
+Synthesized December 2, 2026 at rate -25% to test a genuinely slower speaking cadence.
+refinement_very_slow.npy: same synthetic sentence at rate -40%.
+
+Only synthesis padding was trimmed at amplitude .004 with 20 ms margin.
+Boundary labels in benchmarks are approximate, not human phoneme annotations.
+The quiet variants multiply these arrays in memory; this is not microphone gain adjustment.

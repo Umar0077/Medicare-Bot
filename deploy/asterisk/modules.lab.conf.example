@@ -1,0 +1,12 @@
+; REVIEW ONLY; not a replacement for an existing modules.conf.
+;@ [modules]
+;@ autoload=no
+;@ load=chan_sip.so
+;@ load=res_rtp_asterisk.so
+;@ load=codec_ulaw.so
+;@ load=codec_alaw.so
+;@ load=res_audiosocket.so
+;@ load=app_audiosocket.so
+; This is a dependency-review subset, not a complete bootable module manifest.
+; chan_audiosocket.so is additionally needed only for a selected channel route.
+; Confirm compiled dependencies, load order, package patches and conferencing.

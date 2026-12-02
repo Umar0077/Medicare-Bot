@@ -1,0 +1,68 @@
+; REVIEW ONLY. Every illustrative directive is commented; do not include/install.
+; ;@ markers let the offline linter distinguish examples from explanatory prose.
+; One canonical peer per source IP/port, not duplicate inbound/outbound peers.
+;@ [general]
+;@ bindaddr=127.0.0.1
+;@ bindport=<LAB_SIP_PORT>
+;@ allowguest=no
+;@ alwaysauthreject=yes
+;@ directmedia=no
+;@ directrtpsetup=no
+;@ context=lab-deny
+;@ disallow=all
+;@ allow=ulaw
+;@ allow=alaw
+
+;@ [LAB_DIALER_A]
+;@ type=peer
+;@ host=192.0.2.11
+;@ port=<LAB_PEER_A_PORT>
+;@ context=from-vicidial-bot
+;@ secret=<LAB_A_INBOUND_SECRET>
+;@ remotesecret=<LAB_A_OUTBOUND_SECRET>
+;@ defaultuser=<LAB_A_AUTH_USER>
+;@ deny=0.0.0.0/0.0.0.0
+;@ permit=192.0.2.11/255.255.255.255
+;@ disallow=all
+;@ allow=ulaw
+;@ allow=alaw
+;@ directmedia=no
+;@ directrtpsetup=no
+;@ qualify=no
+;@ dtmfmode=rfc2833
+
+;@ [LAB_DIALER_B]
+;@ type=peer
+;@ host=192.0.2.12
+;@ port=<LAB_PEER_B_PORT>
+;@ context=from-vicidial-bot
+;@ secret=<LAB_B_INBOUND_SECRET>
+;@ remotesecret=<LAB_B_OUTBOUND_SECRET>
+;@ defaultuser=<LAB_B_AUTH_USER>
+;@ deny=0.0.0.0/0.0.0.0
+;@ permit=192.0.2.12/255.255.255.255
+;@ disallow=all
+;@ allow=ulaw
+;@ allow=alaw
+;@ directmedia=no
+;@ directrtpsetup=no
+;@ qualify=no
+;@ dtmfmode=rfc2833
+
+;@ [LAB_DIALER_C]
+;@ type=peer
+;@ host=192.0.2.13
+;@ port=<LAB_PEER_C_PORT>
+;@ context=from-vicidial-bot
+;@ secret=<LAB_C_INBOUND_SECRET>
+;@ remotesecret=<LAB_C_OUTBOUND_SECRET>
+;@ defaultuser=<LAB_C_AUTH_USER>
+;@ deny=0.0.0.0/0.0.0.0
+;@ permit=192.0.2.13/255.255.255.255
+;@ disallow=all
+;@ allow=ulaw
+;@ allow=alaw
+;@ directmedia=no
+;@ directrtpsetup=no
+;@ qualify=no
+;@ dtmfmode=rfc2833

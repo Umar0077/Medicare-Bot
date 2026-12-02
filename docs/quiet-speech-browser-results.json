@@ -1,0 +1,60 @@
+{
+  "date": "2026-12-03",
+  "default_profile": "phase9",
+  "experimental_profile": "quiet_speech",
+  "automatic_activation": false,
+  "python": {
+    "passed": 267,
+    "existing_preserved": 260,
+    "new_profile_tests": 7,
+    "seconds": 104.494,
+    "external_network_blocked": true
+  },
+  "javascript": [
+    {
+      "suite": "phase8_browser_unit",
+      "exit": 0
+    },
+    {
+      "suite": "phase9_microphone_ui",
+      "exit": 0
+    },
+    {
+      "suite": "phase10_microphone_ui",
+      "exit": 0
+    },
+    {
+      "suite": "speaker_microphone_ui",
+      "exit": 0
+    },
+    {
+      "suite": "bot_first_ui",
+      "exit": 0
+    },
+    {
+      "suite": "quiet_speech_ui",
+      "exit": 0
+    }
+  ],
+  "browser_parity_tests_passed": 6,
+  "physical_browser_validation": "pending operator A/B test",
+  "modified_existing_files": [
+    "voicebot/browser_transport.py",
+    "voicebot/session.py",
+    "voicebot/smart_mic.py",
+    "voicebot/web_ui.py"
+  ],
+  "new_files": [
+    "tests/test_quiet_speech_profile.py",
+    "tests/quiet_speech_ui.cjs",
+    "docs/quiet-speech-browser-mode.md",
+    "docs/quiet-speech-browser-results.json"
+  ],
+  "telephony_and_deployment_files_unchanged": true,
+  "limitations": [
+    "Prior 0 dB office-noise short-word misses",
+    "Normal-speech transcript regression observed offline",
+    "No physical microphone or live provider performance claim"
+  ],
+  "verification_scope": "Representative runtime parity with the existing candidate; no repeated synthetic tuning. Existing tests attempted failed provider fallbacks in initial run; final suite blocks external DNS/socket access."
+}

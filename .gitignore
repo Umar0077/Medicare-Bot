@@ -1,6 +1,11 @@
 .env
 .env.*
 !.env.example
+!.env.telephony.example
+telephony_journals/
+telephony_private_audio/
+telephony_backups/
+*.telephony.secret
 *.key
 *.pem
 .venv/

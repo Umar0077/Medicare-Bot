@@ -1,0 +1,5 @@
+{
+  "transfer": {"agent_user": "SIM_RA_01", "value": "SIM_CALL_FIXTURE", "stage": "EXTENSIONTRANSFER", "phone_number": "SIM_CLOSER", "status": "RAXFER"},
+  "hangup": {"agent_user": "SIM_RA_01", "value": "SIM_CALL_FIXTURE", "stage": "HANGUP", "status": "SIMEND"},
+  "undocumented": {"agent_user": "SIM_RA_01", "value": "SIM_CALL_FIXTURE", "stage": "EXTENSIONTRANSFER", "phone_number": "SIM_CLOSER", "val": "RAXFER"}
+}

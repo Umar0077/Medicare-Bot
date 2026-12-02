@@ -1,0 +1,17 @@
+; REVIEW ONLY. Disabled even after removing the ;@ marker.
+;@ [general]
+;@ enabled=no
+;@ webenabled=no
+;@ bindaddr=127.0.0.1
+;@ port=<LAB_AMI_PORT>
+;@ timestampevents=yes
+
+;@ [LAB_OBSERVER]
+;@ secret=<LAB_AMI_SECRET_FROM_STORE>
+;@ deny=0.0.0.0/0.0.0.0
+;@ permit=127.0.0.1/255.255.255.255
+;@ read=call,dialplan
+;@ write=
+; read classes are an initial minimum, not proof of sufficient conference events.
+; Confirm actual event classes and filters. Never grant command/originate/config.
+; Do not enable or weaken an existing manager service by copying this file.

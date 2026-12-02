@@ -201,7 +201,8 @@ TEST_PAGE_HTML = r"""
             <button id="acceptSpeechReview" class="btn" disabled>Use this complete answer</button>
             <button id="retrySpeechReview" class="btn" disabled>Mixed or incorrect — ask me again</button>
         </details>
-        <label>Audio pipeline <select id="audioPipeline"><option value="phase9" selected>Phase 9 Stable — Default</option><option value="browser">Browser Native</option><option value="experimental">Phase 10 Experimental</option></select></label>
+        <label>Audio profile <select id="audioPipeline"><option value="phase9" selected>Stable (Recommended)</option><option value="quiet_speech">Quiet Speech (Experimental)</option><option value="browser">Browser Native</option><option value="experimental">Phase 10 Experimental</option></select></label>
+        <p>Choose before Start Session. End Session to switch back to Stable. Quiet Speech is opt-in and is never restored on page reload.</p>
         <p id="pipelineHelp">Stable: browser noise suppression + echo cancellation → Silero → speech gate. Experimental controls are disabled.</p>
         <div class="controls">
             <label>Experimental environment <select id="micProfile"><option value="quiet">Quiet Room</option><option value="office">Office Mode</option><option value="high_noise">High Noise Mode</option><option value="legacy" selected>Phase 9 gate parameters</option></select></label>
@@ -236,6 +237,7 @@ TEST_PAGE_HTML = r"""
         <div class="field-row"><span>Active pipeline / state age / last rejection</span><span id="pipelineDiagnostic">—</span></div>
         <div class="field-row"><span>VAD activation / end thresholds / recoveries</span><span id="pipelineThresholds">—</span></div>
         <div class="field-row"><span>Latest final transcript</span><span id="pipelineFinal">—</span></div>
+        <p>Transcript completeness: compare the final transcript with what you said, especially its first words. “Incomplete Detected” below is a turn-completion heuristic, not an accuracy score.</p>
         <div class="field-row"><span>Speech end → browser playback start</span><span id="pipelineLatency">Awaiting a measured turn</span></div>
         <div class="field-row"><span>Accepted speech / rejected sound</span><span id="smartMicDurations">—</span></div>
         <div class="field-row"><span>Gate admitted / blocked / current STT connection bytes</span><span id="smartMicBytes">—</span></div>
@@ -250,6 +252,7 @@ TEST_PAGE_HTML = r"""
                 <div class="card-title">Session &amp; Audio Mode Controls</div>
                 <div class="controls">
                     <button id="startBtn" class="btn btn-success">Start Session</button>
+                    <label>Conversation start <select id="initiationMode"><option value="bot_first" selected>Bot-First Mode — Default</option><option value="user_first">User-First Mode — Optional</option></select></label>
                     <button id="endBtn" class="btn btn-danger" disabled>End Session</button>
                     <button id="resetBtn" class="btn" disabled>Reset Session</button>
                     <button id="muteBtn" class="btn" disabled>Mute Mic</button>
@@ -459,6 +462,9 @@ TEST_PAGE_HTML = r"""
     let pushToTalkPressed = false;
     let pendingPttRelease = false;
     let pttReleaseTimer = null;
+    let browserSessionEpoch=0;
+    let startupReadySentEpoch=-1;
+    let sessionStarting=false;
     let playbackEpoch = 0;
     let lastVoicedMs = null;
     let speechActive = false;
@@ -498,6 +504,19 @@ TEST_PAGE_HTML = r"""
     }
 
     const $ = (id) => document.getElementById(id);
+    try {
+        const saved=localStorage.getItem('lisa.initiation.mode.v1');
+        $('initiationMode').value=['bot_first','user_first'].includes(saved)?saved:'bot_first';
+    } catch(_) {$('initiationMode').value='bot_first';}
+    $('initiationMode').onchange=()=>{try{localStorage.setItem('lisa.initiation.mode.v1',$('initiationMode').value);}catch(_) {}};
+    function reportStartupReady() {
+        if(startupReadySentEpoch===browserSessionEpoch || !ws || ws.readyState!==WebSocket.OPEN
+           || audioContext?.state!=='running' || !processor || !mediaStream?.getAudioTracks()[0])return;
+        startupReadySentEpoch=browserSessionEpoch;
+        ws.send(JSON.stringify({type:'startup_ready',sessionEpoch:browserSessionEpoch,
+            microphoneReady:true,playbackReady:true}));
+        browserTiming('browser_audio_pipeline_ready');
+    }
 
     function persistMicProfile() {
         try { localStorage.setItem('lisa.microphone.profile.v1', JSON.stringify({profile:$('micProfile').value,
@@ -527,6 +546,7 @@ TEST_PAGE_HTML = r"""
     } catch (_) {}
     function applyAudioPipeline() {
         const experimental=$('audioPipeline').value==='experimental';
+        const quiet=$('audioPipeline').value==='quiet_speech';
         $('voiceIsolation').checked=false;$('voiceIsolation').disabled=experimental;
         for(const id of ['micProfile','suppressionStrength','enhancementBackend','autoCalibrateMic','calibrateMic','extraDenoiseToggle','closeTalkToggle','vadThreshold','neuralVadToggle','smartMicToggle','nativeNoiseToggle']) $(id).disabled=!experimental;
         $('autoCalibrateMic').checked=false;
@@ -540,6 +560,10 @@ TEST_PAGE_HTML = r"""
             $('micProfileHint').textContent='Original Phase 9 speech detection settings. Background voices can still be recognized.';
         }
         $('pipelineHelp').textContent=experimental ? 'Experimental: GTCRN and optional calibrated foreground filtering. May suppress valid speech; switch back to Stable if detection worsens.' : 'Browser AEC + noise suppression, original Phase 9 Silero gate; no GTCRN, volume rejection or adaptive thresholds. Calibration is disabled.';
+        if(quiet) {
+            $('pipelineHelp').textContent='Quiet Speech (Experimental): Silero, bounded gain up to 8×, 448 ms pre-roll and continuous speech PCM. Browser echo cancellation and noise suppression remain on. Recognition can still miss words or accept background speakers. Compare transcripts and latency; use Stable if worse.';
+            $('micProfileHint').textContent='Experimental quiet-speech recovery; unchanged onset and endpoint timing. No speaker identification or accuracy guarantee.';
+        }
         $('nativeNoiseToggle').onchange?.();sendSmartSettings({reset:true});
     }
     // Never auto-restore an experimental pipeline, including old Phase 10 saved preferences.
@@ -988,6 +1012,14 @@ TEST_PAGE_HTML = r"""
     };
 
     $('startBtn').onclick = async () => {
+        if(sessionStarting || (ws && ws.readyState===WebSocket.OPEN))return;
+        sessionStarting=true;$('startBtn').disabled=true;$('initiationMode').disabled=true;$('audioPipeline').disabled=true;
+        browserSessionEpoch=0;startupReadySentEpoch=-1;
+        $('pipelineFinal').textContent='—';
+        $('pipelineLatency').textContent='Awaiting a measured turn';
+        $('pipelineDiagnostic').textContent='Waiting for microphone telemetry';
+        $('pipelineThresholds').textContent='—';
+        $('smartMicLevels').textContent='—';
         showError('sessionErrorBox', '');
         packetsTx = 0;
         packetsRx = 0;
@@ -997,7 +1029,8 @@ TEST_PAGE_HTML = r"""
         if (!audioContext) {
             audioContext = new (window.AudioContext || window.webkitAudioContext)();
         }
-        if (audioContext.state === 'suspended') await audioContext.resume();
+        try {if (audioContext.state === 'suspended') await audioContext.resume();}
+        catch(e) {sessionStarting=false;$('startBtn').disabled=false;$('initiationMode').disabled=false;$('audioPipeline').disabled=false;showError('sessionErrorBox','Playback could not be initialized: '+e.message);return;}
         $('browserSr').textContent = audioContext.sampleRate + ' Hz';
 
         try {
@@ -1012,14 +1045,18 @@ TEST_PAGE_HTML = r"""
             $('micDevice').textContent = track ? (track.label || 'Default Mic') : 'Active';
         } catch (err) {
             $('micPerm').textContent = 'Denied / Unavailable';
-            showError('sessionErrorBox', 'Microphone unavailable (' + err.message + '); text mode active.');
+            showError('sessionErrorBox', 'Microphone unavailable (' + err.message + '). ' + ($('initiationMode').value==='bot_first' ? 'Bot-First requires microphone readiness. End the session and choose User-First for text-only testing.' : 'Text mode active.'));
         }
 
         const proto = location.protocol === 'https:' ? 'wss' : 'ws';
         ws = new WebSocket(`${proto}://${location.host}/ws/browser_${Date.now()}`);
         ws.binaryType = 'arraybuffer';
+        const sessionSocket=ws;
+        let socketOpened=false;
 
         ws.onopen = () => {
+            if(ws!==sessionSocket || socketOpened)return;
+            socketOpened=true;
             sendSmartSettings({reset:true,calibrate:$('autoCalibrateMic').checked});
             for (const row of pipelineTrace) ws.send(JSON.stringify(row));
             $('connStatus').innerHTML = '<span class="badge badge-ok">Connected</span>';
@@ -1036,6 +1073,7 @@ TEST_PAGE_HTML = r"""
             const [sttProv, sttMod] = $('sttSelect').value.split('|');
             ws.send(JSON.stringify({
                 type: 'config',
+                initiationMode:$('initiationMode').value,
                 sampleRate: 16000,
                 speechRate: (pct >= 0 ? '+' : '') + pct + '%',
                 voiceProfileId: $('voiceSelect').value || 'default_synthetic',
@@ -1047,7 +1085,7 @@ TEST_PAGE_HTML = r"""
                 endpointingMs: parseInt($('endpointingSelect').value, 10) || 650,
             }));
 
-            logMsg('Session started (User-First Mode). Listening silently for you to speak...');
+            logMsg($('initiationMode').value==='bot_first' ? 'Preparing microphone, STT and playback for Lisa’s introduction...' : 'User-First Mode: listening silently for you to speak...');
 
             if (mediaStream) {
                 const src = audioContext.createMediaStreamSource(mediaStream);
@@ -1072,9 +1110,11 @@ TEST_PAGE_HTML = r"""
                 src.connect(processor);
                 processor.connect(audioContext.destination);
             }
+            reportStartupReady();
         };
 
         ws.onmessage = async (event) => {
+            if(ws!==sessionSocket)return;
             if (typeof event.data === 'string') {
                 try {
                     const msg = JSON.parse(event.data);
@@ -1086,7 +1126,8 @@ TEST_PAGE_HTML = r"""
                     }
                     if (msg.type === 'smart_mic') {
                         $('pipelineDiagnostic').textContent=`${msg.pipeline || 'custom'} / ${msg.state_age_ms ?? 0} ms / ${msg.last_rejection_reason || 'none'}`;
-                        $('pipelineThresholds').textContent=`${msg.activation_threshold} / ${msg.end_threshold} / ${msg.gate_recoveries ?? 0}`;
+                        $('pipelineThresholds').textContent=`${msg.activation_threshold} / ${msg.end_threshold} / ${msg.gate_recoveries ?? 0} (onset ${msg.minimum_onset_ms ?? 128} ms)`;
+                        if(msg.pipeline==='quiet_speech') $('pipelineThresholds').textContent+=` / pre-roll ${msg.pre_roll_ms} ms / gain cap ${msg.output_gain_cap}× / continuous PCM ${msg.continuous_pcm ? 'On' : 'Off'}`;
                         const calibration={silence:'Remain silent for 3 seconds',speak:'Say: Hello, my test number is seventy four',settling:'Stop speaking to finish calibration',complete:'Complete — level reference stays in this session',retry_silence:'Retry: not enough confirmed silence',retry_speech:'Retry: no sustained speech detected',not_calibrated:'Optional — no recording retained'};
                         $('calibrationStatus').textContent=(calibration[msg.calibration_status] || 'Optional') + (['silence','speak'].includes(msg.calibration_status) ? ` (${Math.round(msg.calibration_phase_ms/1000)} s)` : '');
                         $('micQualityLevels').textContent=`${msg.normal_speech_rms ?? 'Unknown'} / ${msg.peak_speech_level ?? 'Unknown'} / ${msg.clipped_sample_percent ?? 0}%`;
@@ -1125,6 +1166,7 @@ TEST_PAGE_HTML = r"""
                         return;
                     }
                     if (msg.type === 'state') {
+                        if(msg.session_epoch!==undefined) {browserSessionEpoch=msg.session_epoch;reportStartupReady();}
                         $('convState').textContent = msg.state;
                         if (msg.turn_phase) $('turnPhase').textContent = msg.turn_phase;
                         if (msg.session_ui_status) {
@@ -1279,12 +1321,14 @@ TEST_PAGE_HTML = r"""
         };
 
         ws.onclose = () => {
+            if(ws!==sessionSocket)return;
             $('connStatus').innerHTML = '<span class="badge badge-err">Disconnected</span>';
             cleanupSession();
         };
     };
 
     function cleanupSession() {
+        sessionStarting=false;startupReadySentEpoch=-1;$('initiationMode').disabled=false;$('audioPipeline').disabled=false;
         clearTimeout(pttReleaseTimer);pendingPttRelease=false;pushToTalkPressed=false;$('inputDevice').disabled=false;
         $('acceptSpeechReview').disabled=true;$('retrySpeechReview').disabled=true;
         $('smartMicStatus').textContent = 'Connection error / disconnected';
@@ -1309,7 +1353,7 @@ TEST_PAGE_HTML = r"""
             stopAllPlayback();
             $('messages').innerHTML = '';
             ws.send(JSON.stringify({ type: 'control', action: 'reset' }));
-            logMsg('Session reset (User-First Mode). Listening silently...');
+            logMsg($('initiationMode').value==='bot_first' ? 'Session reset. Preparing a new introduction...' : 'Session reset (User-First Mode). Listening silently...');
         }
     };
     $('muteBtn').onclick = () => {

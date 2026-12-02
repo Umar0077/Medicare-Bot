@@ -1,0 +1,17 @@
+; REVIEW ONLY; all illustrative statements are inactive and reject-only.
+; No Dial, Transfer, Originate, AudioSocket execution, API call or shell execution.
+; No production extension numbers or outbound pattern/include are configured.
+;@ [lab-deny]
+;@ exten => s,1,Hangup(21)
+;@ exten => _X.,1,Hangup(21)
+
+;@ [from-vicidial-bot]
+;@ exten => <LAB_BOT_EXTENSION>,1,NoOp(LAB ONLY - media disabled)
+;@ same => n,Hangup(21)
+
+;@ [bot-qualified-transfer]
+;@ exten => <LAB_CLOSER_EXTENSION>,1,NoOp(LAB ONLY - native control unimplemented)
+;@ same => n,Hangup(21)
+; Future media topology requires an authenticated expected UUID and installed
+; app_audiosocket/res_audiosocket. No listener address or AudioSocket call here.
+; The proposed transfer context is not evidence VICIdial's native API uses it.

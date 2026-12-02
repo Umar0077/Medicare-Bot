@@ -1,0 +1,247 @@
+{
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.10",
+  "packages": {
+    "aiohappyeyeballs": "2.7.1",
+    "aiohttp": "3.14.5",
+    "aiosignal": "1.4.0",
+    "annotated-doc": "0.0.7",
+    "annotated-types": "0.8.0",
+    "anyio": "4.16.0",
+    "attrs": "26.1.0",
+    "certifi": "2026.11.20",
+    "cffi": "2.1.1",
+    "charset-normalizer": "3.5.3",
+    "click": "8.5.1",
+    "colorama": "0.4.6",
+    "edge-tts": "7.3.1",
+    "fastapi": "0.165.0",
+    "flatbuffers": "25.12.19",
+    "frozenlist": "1.8.0",
+    "h11": "0.16.0",
+    "httpcore": "1.0.9",
+    "httpcore2": "2.16.2",
+    "httpx": "0.28.1",
+    "httpx2": "2.16.2",
+    "idna": "3.20",
+    "jiter": "0.19.0",
+    "miniaudio": "1.73",
+    "multidict": "7.2.1",
+    "numpy": "2.5.5",
+    "onnxruntime": "1.32.0",
+    "openai": "3.59.0",
+    "opentelemetry-api": "1.45.2",
+    "packaging": "26.4",
+    "pip": "25.0.1",
+    "propcache": "0.5.4",
+    "protobuf": "7.36.2",
+    "pycparser": "3.12",
+    "pydantic": "2.14.4",
+    "pydantic_core": "2.50.5",
+    "requests": "2.34.2",
+    "sniffio": "1.3.1",
+    "srt": "3.5.3",
+    "starlette": "1.10.0",
+    "tabulate": "0.10.0",
+    "tqdm": "4.70.1",
+    "truststore": "0.10.5",
+    "typing-inspection": "0.4.5",
+    "typing_extensions": "4.16.0",
+    "urllib3": "2.8.0",
+    "uvicorn": "0.54.0",
+    "vosk": "0.3.45",
+    "websockets": "17.4",
+    "yarl": "1.25.1"
+  },
+  "installed_native_wheel_tags": {
+    "numpy": [
+      "Tag: cp312-cp312-win_amd64"
+    ],
+    "onnxruntime": [
+      "Tag: cp312-cp312-win_amd64"
+    ],
+    "miniaudio": [
+      "Tag: cp312-cp312-win_amd64"
+    ],
+    "vosk": [
+      "Tag: py3-none-win_amd64"
+    ]
+  },
+  "pip_check_exit": 0,
+  "pip_check": "No broken requirements found.",
+  "silero_checksum_matches": true,
+  "silero_zero_frame_probability": 0.01201203465461731,
+  "gtcrn_zero_frame_finite": true,
+  "vosk_loaded": true,
+  "vosk_model": "vosk-model-small-en-us-0.15",
+  "assets": [
+    {
+      "path": "assets/gtcrn/gtcrn_simple.onnx",
+      "bytes": 535190,
+      "sha256": "b4718df6228e7bdf1a8a435cf98f838636eb2fd331acabf86ba87c5192ebcb87"
+    },
+    {
+      "path": "assets/gtcrn/LICENSE",
+      "bytes": 1069,
+      "sha256": "c467165e5860b4a7494ef4a6e2788e4115d95b5b8989bb5f86287089adddf794"
+    },
+    {
+      "path": "assets/gtcrn/PROVENANCE.json",
+      "bytes": 510,
+      "sha256": "bb72710a4aaf5e84f2777c15232c7731124adca930058a65bc5b13fa5fa6c8e1"
+    },
+    {
+      "path": "assets/rnnoise/LICENSE",
+      "bytes": 1581,
+      "sha256": "e2f59ff41d9d03adc3dcf3deff170f8c8cf4a6eb4a9b174762a7656d23200ffa"
+    },
+    {
+      "path": "assets/rnnoise/PROVENANCE.json",
+      "bytes": 576,
+      "sha256": "e0dc28b7bf0a39681a96c5ebd558c118f4817366aca37f5c2990743fcebea7fe"
+    },
+    {
+      "path": "assets/rnnoise/rnnoise.dll",
+      "bytes": 14825472,
+      "sha256": "2ed431c1e2924d7f8c0e2b785d8f3a55a84b9cdda649b0e7a82392636244ec1d"
+    },
+    {
+      "path": "assets/rnnoise/WRAPPER_LICENSE",
+      "bytes": 11558,
+      "sha256": "1eb85fc97224598dad1852b5d6483bbcf0aa8608790dcc657a5a2a761ae9c8c6"
+    },
+    {
+      "path": "assets/silero/LICENSE",
+      "bytes": 1075,
+      "sha256": "2e63e9a38b6e8fc0c7bc37ce174caca1862870856c6daf5697cfb785e925520b"
+    },
+    {
+      "path": "assets/silero/PROVENANCE.txt",
+      "bytes": 335,
+      "sha256": "75f3437c9c6dabc68a7dc2fbde079e9f3fc9133a3700fcc187c4d783516f5b38"
+    },
+    {
+      "path": "assets/silero/silero_vad_v5.1.onnx",
+      "bytes": 2327524,
+      "sha256": "2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f"
+    },
+    {
+      "path": "vosk-model-small-en-us-0.15/am/final.mdl",
+      "bytes": 15962575,
+      "sha256": "75370a0137f9daf8f469dedd7daa4513ae7a621f03240c6e512e2b50b656a7b6"
+    },
+    {
+      "path": "vosk-model-small-en-us-0.15/conf/mfcc.conf",
+      "bytes": 131,
+      "sha256": "1e2228006d01d805ad1c267fee9f79709ca87ac51bd82b0e3f5c69ba543f0fc4"
+    },
+    {
+      "path": "vosk-model-small-en-us-0.15/conf/model.conf",
+      "bytes": 290,
+      "sha256": "8f14cb1eeb07c762c371db648c6be688d347236155ca0f64fb13b6567a8ce81f"
+    },
+    {
+      "path": "vosk-model-small-en-us-0.15/graph/disambig_tid.int",
+      "bytes": 102,
+      "sha256": "9ad87cc166d0998f08f758f47a6223a120dfffcbee805c4849c3aa5e6bb3c0fc"
+    },
+    {
+      "path": "vosk-model-small-en-us-0.15/graph/Gr.fst",
+      "bytes": 24013795,
+      "sha256": "023c8b7e30704a9e37765c635c252e608a02f361235bf94abdcf2a5225d85b20"
+    },
+    {
+      "path": "vosk-model-small-en-us-0.15/graph/HCLr.fst",
+      "bytes": 22416994,
+      "sha256": "5caafba3081e1646545ac6bff0dd7a318e53dcbdc86f237909ce1d2ac1293d34"
+    },
+    {
+      "path": "vosk-model-small-en-us-0.15/graph/phones/word_boundary.int",
+      "bytes": 1761,
+      "sha256": "da199d9c991e0e84681ddbb34627b915b26302d50a8fdaa23c51e2bc3a50b5c3"
+    },
+    {
+      "path": "vosk-model-small-en-us-0.15/ivector/final.dubm",
+      "bytes": 168048,
+      "sha256": "8c5d7dd69d2122313baaf19f61f35dd3fa18b70c62ac0687e311e1c46e6daca7"
+    },
+    {
+      "path": "vosk-model-small-en-us-0.15/ivector/final.ie",
+      "bytes": 8288887,
+      "sha256": "3f37faf90c375b9e4740b569398b5829ed9cc07d19be6d441f72c3b71d7efcc6"
+    },
+    {
+      "path": "vosk-model-small-en-us-0.15/ivector/final.mat",
+      "bytes": 44975,
+      "sha256": "ddd83586dc5f928cda8738b922c85ffe38fc789cb5f9151a712ca12f37265382"
+    },
+    {
+      "path": "vosk-model-small-en-us-0.15/ivector/global_cmvn.stats",
+      "bytes": 1080,
+      "sha256": "33be09afcc80059847a275c3d043b51f1ab954c7c2438ddbbf4745e8ba144ff9"
+    },
+    {
+      "path": "vosk-model-small-en-us-0.15/ivector/online_cmvn.conf",
+      "bytes": 95,
+      "sha256": "a2f3571754b64297cb7efb2e7ca3df61995c5a45fcbb97188f90613552bb2dfe"
+    },
+    {
+      "path": "vosk-model-small-en-us-0.15/ivector/splice.conf",
+      "bytes": 35,
+      "sha256": "9f0c5f7c82d18eaf25d8bce470efa9f7741f88411fe428774bc0a9bb69a24756"
+    },
+    {
+      "path": "vosk-model-small-en-us-0.15/README",
+      "bytes": 199,
+      "sha256": "c0cf286e4f7783306c5f6469b37db69228fb16803b03cae661edb2d7bba64ebb"
+    },
+    {
+      "path": "tests/fixtures/phase9_hello.npy",
+      "bytes": 28472,
+      "sha256": "99b4de4a0f5be649ff611130f434591a644999b62248d9c16540139d41987d73"
+    },
+    {
+      "path": "tests/fixtures/phase9_hello.txt",
+      "bytes": 227,
+      "sha256": "00774767b48cc6cb740bd927238847fd4644dc0dda79db77c42eb9ab6b15665f"
+    },
+    {
+      "path": "tests/fixtures/refinement_audio.txt",
+      "bytes": 794,
+      "sha256": "336aff63a1a974d051d045505f53a0f39042718aaf68c9b73f5849f712a6d075"
+    },
+    {
+      "path": "tests/fixtures/refinement_no.npy",
+      "bytes": 29036,
+      "sha256": "b9f2802d19cd6ce01adc8638ab1c914ea1994deee854a1a44e21f8ba689eff97"
+    },
+    {
+      "path": "tests/fixtures/refinement_slow.npy",
+      "bytes": 319840,
+      "sha256": "7e39e32dbf26671bde11279bc8c8f509a661ac1c8f9e642993aeefd3376b4aee"
+    },
+    {
+      "path": "tests/fixtures/refinement_very_slow.npy",
+      "bytes": 399548,
+      "sha256": "3ec1a6f9d262d9c008d7419aca017155f03120ced8972c6cddf93656c9e21565"
+    },
+    {
+      "path": "tests/fixtures/remote_agent_contract.json",
+      "bytes": 417,
+      "sha256": "48dc5342d16cf304098dd70f2969581190ddbec22a755b3a580f022a8fcf52bf"
+    },
+    {
+      "path": "tests/fixtures/session_protocol_baseline.json",
+      "bytes": 22053,
+      "sha256": "2abe9a3bf7573fa05568f1490e8e53667ecaf51aa2e85d011238b07948b59a90"
+    }
+  ],
+  "linux_execution_verified": false,
+  "limitations": [
+    "requirements.txt contains ranges, not a hash lock",
+    "Installed wheel tags are this Windows environment, not Linux compatibility evidence",
+    "RNNoise comparison utility uses a Windows DLL; it is not the Stable pipeline",
+    "Vosk model selection depends on repository-root working directory",
+    "No clean rebuild, wheel download, Linux execution or cloud-provider check performed"
+  ]
+}

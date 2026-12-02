@@ -80,6 +80,9 @@ class MicSettings:
     pipeline: str = 'custom'
     foreground_filter: bool | None = None
     adaptive_filter: bool | None = None
+    vad_gain_cap: float = 1.0
+    output_gain_cap: float = 1.0
+    continuous_pcm: bool = False
 
 
 def pipeline_settings(mode='phase9', **options):
@@ -87,10 +90,24 @@ def pipeline_settings(mode='phase9', **options):
     if mode in {'phase9', 'browser'}:
         return MicSettings(pipeline=mode, push_to_talk=bool(options.get('push_to_talk', False)),
                            foreground_filter=False, adaptive_filter=False)
+    if mode == 'quiet_speech':
+        return MicSettings(pipeline=mode, pre_roll_ms=448, vad_gain_cap=8.0,
+                           output_gain_cap=8.0, continuous_pcm=True,
+                           push_to_talk=bool(options.get('push_to_talk', False)),
+                           foreground_filter=False, adaptive_filter=False)
     if mode != 'experimental':
         raise ValueError('Unknown audio pipeline')
     options.setdefault('profile', 'office')
     return profile_settings(pipeline=mode, **options)
+
+
+def bounded_gain(frame, cap):
+    """Tested frame-local RMS normalization; never used to classify speech."""
+    if cap <= 1:
+        return frame, 1.0
+    rms = float(np.sqrt(np.mean(frame * frame)))
+    gain = max(1.0, min(cap, .02 / max(rms, 1e-8)))
+    return frame * gain, gain
 
 
 def profile_settings(profile='office', strength=None, enhancement='gtcrn', **overrides):
@@ -216,6 +233,11 @@ class SmartMicrophone:
                 'state_age_ms':round((time.monotonic()-self.state_since)*1000),
                 'last_rejection_reason':self.last_rejection,'gate_recoveries':self.recoveries,
                 'activation_threshold':self.settings.threshold,'end_threshold':self.settings.end_threshold,
+                'minimum_onset_ms':self.settings.minimum_speech_ms,
+                'pre_roll_ms':self.settings.pre_roll_ms,
+                'vad_gain_cap':self.settings.vad_gain_cap,
+                'output_gain_cap':self.settings.output_gain_cap,
+                'continuous_pcm':self.settings.continuous_pcm,
                 'profile':self.settings.profile,'enhancement':self.enhancer_kind,'suppression_strength':self.settings.strength,
                 'enhancement_compute_ms':round(self.enhancement_ms/max(1,self.frames),4),
                 'enhancement_delay_ms':16 if self.enhancer_kind=='gtcrn' else 0,
@@ -314,7 +336,10 @@ class SmartMicrophone:
                 self.raw_rms = float(np.sqrt(np.mean(raw * raw))*32768)
             started = time.perf_counter()
             # Disabled neural VAD requires deliberate PTT; never silently use RMS-only gating.
-            p = self.vad.probability(enhanced) if self.settings.neural else (1.0 if ptt_pressed else 0.0)
+            vad_input, _ = bounded_gain(enhanced, self.settings.vad_gain_cap)
+            if self.settings.vad_gain_cap > 1:
+                vad_input = np.clip(vad_input, -.99, .99).astype(np.float32)
+            p = self.vad.probability(vad_input) if self.settings.neural else (1.0 if ptt_pressed else 0.0)
             self.inference_ms += (time.perf_counter() - started) * 1000
             self.frames += 1
             self.probability = p
@@ -340,6 +365,7 @@ class SmartMicrophone:
                 continue
             # Never stack the legacy spectral filter with neural enhancement.
             processed = self.denoiser.process(raw, certain_noise) if self.settings.denoise and self.enhancer is None else enhanced
+            processed, _ = bounded_gain(processed, self.settings.output_gain_cap)
             self.processed_rms = float(np.sqrt(np.mean(processed * processed)) * 32768)
             output = np.clip(processed * 32768, -32768, 32767).astype('<i2').tobytes()
             threshold = max(self.settings.threshold, .9 if playback else 0)
@@ -408,7 +434,7 @@ class SmartMicrophone:
                 self.trailing_frames += 1
                 self.state = GateState.TRAILING_SILENCE
             # Preserve the first 64 ms of trailing sound, then send controlled silence.
-            if self.settings.profile=='legacy' and self.trailing_frames > 2:
+            if self.settings.profile=='legacy' and not self.settings.continuous_pcm and self.trailing_frames > 2:
                 output = bytes(1024)
             actions.append(GateAction('audio', self.utterance_id, self.epoch, output, end, browser_end))
             self.bytes_sent += 1024

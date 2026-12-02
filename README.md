@@ -1,12 +1,38 @@
 # Lisa — Medicare AI Voice Bot Prototype
 
+**Shared session extraction (local Phases 0–2):** the browser endpoint now delegates
+to `ConversationSession` through `BrowserTransport`; the browser protocol and audio
+defaults are unchanged. See [the implementation and verification report](docs/shared-session-phases-0-2.md).
+An isolated local telephony simulation foundation is now implemented. Production
+telephony and call control remain unimplemented and disabled. See the
+[implemented architecture](docs/telephony-architecture.md),
+[test and benchmark results](docs/telephony-acceptance.md),
+[local startup instructions](docs/telephony-operations.md), and
+[unresolved compatibility requirements](docs/telephony-compatibility.md).
+
+Run a synthetic scenario with
+`.\.venv\Scripts\python.exe -m telephony --sessions 1 --scenario optout`.
+This uses fake providers and in-memory media; it cannot initiate a telephone call.
+
+The confirmed target is Asterisk 18 with VICIdial 2.14-934a / build 250103-0843,
+bot ingress 79791 and closer 25003. The 49 supplied remote-agent identifiers are
+inventory, not verified capacity. See the [environment update and validation
+report](docs/telephony-environment-update.md). Actual activation remains disabled.
+
+Latest verification: [consolidated local readiness review](docs/telephony-integration-readiness.md),
+[read-only administrator evidence checklist](docs/telephony-admin-evidence.md), and
+[isolated synthetic lab acceptance plan](docs/telephony-isolated-lab-acceptance.md).
+These documents do not authorize external integration or real calling.
+
 A low-latency, deterministic, state-driven Medicare conversation prototype built with **FastAPI**, **WebSockets**, **Deepgram Streaming STT (Nova-3 & Flux)** with optional **Vosk** offline fallback, **OpenRouter LLM**, and a modular **Dynamic TTS** architecture.
 
 **Current microphone default: Phase 9 Stable.** The [Phase 10 hotfix report](#phase-10-hotfix--restore-phase-9-stable) supersedes the earlier experimental defaults. Physical microphone acceptance is pending; synthetic test success is not hardware acceptance.
 
 The user subsequently reported that Stable works significantly better on the physical microphone. The [background-speaker hotfix](#targeted-hotfix--background-speaker-interference) preserves that baseline and adds device selection, optional platform isolation, stronger Push-to-Talk, and optional transcript review. Physical acceptance of these new controls remains pending.
 
-> **Compliance & Prototype Notice:** This repository is restricted to **authorized browser-based testing with synthetic participant data**. Live outbound telephony, dialing, and lead forwarding are disabled. Screening rules remain disabled for real-world use until reviewed and approved by the responsible compliance team.
+**Current local conversation default: Bot-First.** The [December 2 refinement report](#minor-refinements-and-bot-first-local-startup) describes the readiness checks and exactly-once introduction. User-First remains selectable and persisted. The microphone settings remain unchanged after candidate refinements failed to establish an end-to-end latency benefit.
+
+> **Compliance & Prototype Notice:** This repository is restricted to **authorized browser-based testing and isolated local simulation with synthetic participant data**. Live outbound telephony, dialing, and lead forwarding are disabled. Screening rules remain disabled for real-world use until reviewed and approved by the responsible compliance team.
 
 ---
 
@@ -630,4 +656,121 @@ node tests/speaker_microphone_ui.cjs
 # Authorized synthetic provider calls only, with the local app running:
 .\.venv\Scripts\python.exe scratch/speaker_live.py
 .\.venv\Scripts\python.exe scratch/speaker_review_probe.py
+```
+
+## Minor refinements and Bot-First local startup
+
+December 2, 2026. The user reported that the current bot works very well overall. This update adds Bot-First browser startup without replacing the working microphone or conversation engine. **The audio-refinement acceptance target is not claimed achieved:** two conservative candidates were measured, but no candidate established improved end-to-end response latency, so the deployed gate settings were preserved.
+
+### Restore point and unchanged audio configuration
+
+Git status was clean before changes; the repository root was verified. A file restore point was made at `scratch/refinement_backup_20261202_000211/` before product changes, containing `main.py`, microphone/UI source, conversation engine, TTS implementation and README. Captured settings are in `scratch/refinement/baseline_config.json`. No reset, deployment, dialing or customer screening was performed.
+
+Final `pipeline_settings()` matches the captured baseline configuration exactly:
+
+| Setting | Before | Final |
+|---|---:|---:|
+| Silero activation / continuation | 0.70 / 0.35 | 0.70 / 0.35 |
+| Minimum speech onset | 128 ms | 128 ms |
+| Pre-roll request / frame-rounded buffer | 300 / 320 ms | 300 / 320 ms |
+| Trailing interval | 416 ms | 416 ms |
+| Browser NS / AEC / requested AGC | On / On / Off | On / On / Off |
+| GTCRN, spectral filtering, foreground/adaptive rejection | Off | Off |
+| Device selection, optional platform isolation, PTT, transcript review | Available | Preserved |
+
+No gain increase, new suppression model, noise-floor adjustment or adaptive turn-completion change was retained. `voicebot/smart_mic.py` only adds the existing minimum-onset value to telemetry; it does not change audio behavior. The existing Nova-3/Flux clients, conversation engine and TTS implementation have no diff. The actual live session reported `en-US-EmmaNeural`, `+20%`, `default_synthetic`, `nova-3`.
+
+### Quiet and slow speech: measured candidates and rollback
+
+Quiet speech and slow speech were tested separately. The original 224-case corpus was extended with eight quiet short-word cases at 0.03/0.06 digital gain, four normal/quiet slow-speech cases, and a numerical correction: **237 cases and 214 labeled speech spans per candidate, 711 local trials total**. Slow speech was synthesized at −25% and −40% speaking rates instead of changing playback speed/pitch. Those rates apply only to synthetic test inputs; Lisa's output stays 1.20x.
+
+Only one parameter changed in each candidate:
+
+| Candidate | Missed speech spans | Ordinary-noise openings over 700 seconds | Background-speech openings | Result |
+|---|---:|---:|---:|---|
+| Current 0.70 / onset 128 ms | 5/214 | 0 | 31 | Kept |
+| Onset 96 ms, threshold unchanged | 3/214 | 0 | 31 | Rolled back after provider latency comparison |
+| Threshold 0.65, onset unchanged | 4/214 | 0 | 31 | Not selected; little quiet/slow onset benefit |
+
+The 96 ms candidate opened all 12 new quiet/slow cases **32 ms earlier**, recovered two severe-noise short words, and did not increase noise or background-speech openings in this finite dataset. The 0.65 candidate improved fewer cases and left most quiet/slow timings unchanged. Neither result establishes physical microphone performance. The shorter onset did not repair the existing approximate boundary-coverage losses, and no stronger thresholds or added suppression were tried.
+
+Six identical synthetic samples were then sent through the real local WebSocket, Nova-3 and existing TTS before and during the 96 ms prototype:
+
+| Sample | Baseline first-audio arrival after speech | 96 ms prototype |
+|---|---:|---:|
+| Normal hello | 682.1 ms | 728.1 ms |
+| Quiet hello | 791.1 ms | 901.1 ms |
+| Quiet no | 782.3 ms | 892.3 ms |
+| Slow sentence | 660.5 ms | 1,738.5 ms |
+| Quiet slow sentence | 801.5 ms | 770.5 ms |
+| Numerical correction | 983.3 ms | 810.2 ms |
+| Median across six | 786.7 ms | 851.25 ms |
+
+The baseline correction sample returned only the first clause; the prototype returned the complete correction with numeric formatting. Both recognized the other five samples' intended content; “seventy four” versus “74” explains the slow-sentence literal WER. This exposes an existing correction limitation rather than proving the baseline handles every correction successfully.
+
+Because of the slow-sentence outlier, three alternating baseline/prototype repetitions were run for quiet hello and the slow sentence (12 additional live sessions). Median quiet-hello arrival was **853.1 → 870.1 ms**; median slow-sentence arrival was **754.5 → 769.5 ms**. These small samples cannot establish that the parameter caused the differences—provider/network scheduling varies—but they also do not demonstrate the requested end-to-end benefit. Following the rollback requirement, the prototype control and configuration branch were removed. There is no Faster Onset option in the delivered UI, and no latency improvement is claimed for final audio settings.
+
+Evidence: `scratch/refinement/comparison.json`, `live_baseline.json`, `live_assist.json`, `live_paired.json`. The latter two preserve measurements of the withdrawn prototype. Their old live invocation paths explicitly refuse to rerun the withdrawn setting rather than silently label unchanged Stable results as “assist”. `scratch/refinement_compare.py` still reproduces the one-at-a-time offline comparisons. First-audio measurements are client receive times against synthetic source endpoints, not actual audible playback.
+
+### Bot-First behavior and exactly-once startup
+
+The dashboard now defaults to **Bot-First Mode**, with **User-First Mode** available in the same selector. The choice is persisted locally under `lisa.initiation.mode.v1`; the selector is fixed for an active session. A new Start Session proceeds as follows:
+
+1. Resume the browser AudioContext from the user's Start gesture and acquire the selected microphone.
+2. Send configuration, including the selected initiation mode and existing voice/rate; connect STT.
+3. Connect the existing capture processor and initialize local microphone monitoring.
+4. Send readiness for the current session epoch only when capture and the running AudioContext are ready.
+5. After the server also confirms STT connection and local monitoring, claim the introduction once and call the engine's existing `start_session(..., user_first=False)` path.
+6. Play the configured introduction using the existing incremental/cache-aware TTS path, then wait for the participant's answer.
+
+The approved configured text in the live test was: “Hi, this is Lisa, an automated assistant from Low Insurance Cost Medicare. How are you doing today?” It is read from campaign configuration, not duplicated or replaced by a new hardcoded script. The generic cache already prioritizes greeting sentences; the new startup path does not await batch prewarming. Session prewarm wrappers are now tracked for cleanup instead of leaving unowned session tasks.
+
+The introduction claim is set before scheduling any asynchronous speech. Duplicate config/readiness events and STT reconnections cannot claim it again. Reset cancels an in-flight introduction, advances the session epoch, clears introduction context through the existing session reset, and requires fresh readiness before speaking once for that new session. Stale readiness is ignored. Browser handlers reject duplicate Start/open callbacks and events belonging to an obsolete socket. Legacy clients that do not request Bot-First retain their silent User-First protocol.
+
+The session displays “Preparing introduction” until its dependencies are ready. If microphone acquisition fails, Bot-First does not pretend readiness or speak into an uninitialized pipeline; the UI explains that User-First can be used for text-only testing. Running AudioContext status confirms browser scheduling readiness, not physical speaker audibility.
+
+During automatic introduction preparation and turn-taking playback, microphone forwarding stays blocked, including the interval between first audio dispatch and the browser's playback-start acknowledgement. Existing generation checks, playback completion and echo-tail protection remain in use. Full-duplex retains its existing deliberate interruption behavior once audio is dispatched. Stop/refusal safeguards and conversation logic are unchanged.
+
+After the introduction, “Hello” follows the existing contextual permission path, not a restart and not consent. Identity and repeat requests use the existing context handling. No changes were made to primary questions, screening, permission, pronunciation, caching or the conversation state machine.
+
+### Verification results
+
+The real local/provider Bot-First harness (`scratch/bot_first_live.py`) supplied only synthetic readiness/capture events and authorized synthetic speech. It measured:
+
+* First introduction audio received **1,402.6 ms after starting the test client**. The initial greeting used existing cached audio; no waiting for the complete prewarm batch was added.
+* Exactly one introduction after three repeated config/readiness sequences and an STT reconnect.
+* A spoken synthetic “Hello” after playback acknowledgement produced the existing contextual identity/permission question, not the full introduction again.
+* Reset followed by stale readiness produced no new greeting. Fresh readiness for epoch 1 produced one new introduction: two introductions across two sessions, plus one contextual response.
+* No provider errors. Actual runtime voice/rate/model were Emma Neural / +20% / Nova-3.
+
+Evidence: `scratch/refinement/bot_first_live.json`. Playback completion was synthetically acknowledged by that harness; it is **not real-browser or acoustic verification**. The dashboard's existing “Browser Playback Start” metric remains a separate receive-to-output-timeline estimate. A greeting has no participant speech endpoint, so a voice-to-voice latency is not fabricated for it. Physical audible timing remains unmeasured.
+
+**171 Python tests pass**, preserving all 158 prior tests unchanged and adding 13 targeted tests. **All four prior JavaScript suites pass unchanged, plus the new fifth suite.** Coverage includes quiet short utterances, genuinely slower speech, minor noise, readiness ordering, missing readiness, delayed STT connection, duplicate events, reset before audio, stale reset readiness, reconnect, greeting echo rejection, User-First compatibility, nonblocking prewarm, contextual greeting, identity, repetition and stop handling. Final full-suite log: `scratch/refinement/regression_after_rollback.log` (171 tests, 51.801 seconds). After moving new synthetic test fixtures into the versioned test-fixture directory, the three audio tests and startup JavaScript suite were rerun successfully. `git diff --check` passes.
+
+**Physical acceptance remains pending.** No controlled physical microphone or actual browser playback test was obtained in this run. The user's prior positive physical report applies to the preserved baseline, not proof of the new startup handshake. The requested quiet/slow end-to-end improvement is specifically **not achieved/claimed** by the retained changes; the conservative audio candidates were withdrawn rather than risking the working version. The existing severe-noise misses, occasional correction loss and competing-speaker limitations remain.
+
+Manual acceptance: refresh `/test`, leave Bot-First and Phase 9 Stable selected, and press Start once. Lisa should introduce herself once after the microphone/STT/playback become ready. Answer normally, quietly and slowly; then try “Hello”, an identity question, a repeat request, a correction and a stop request. Reset should produce one new introduction; STT reconnect and setting updates must not. End the session, choose User-First, start again and confirm silence until speech. Verify the actual selected microphone/AEC/NS/AGC and compare browser playback timing separately from listening by ear. Use only synthetic participant information.
+
+### Files and startup
+
+Application changes: `main.py` (startup readiness, per-session greeting ownership and tracked prewarming), `voicebot/web_ui.py` (mode selector/persistence, readiness reporting, duplicate-socket protection), `voicebot/smart_mic.py` (minimum-onset telemetry only). Documentation: this README. New tests: `tests/test_bot_first.py`, `tests/test_refinement_audio.py`, `tests/bot_first_ui.cjs`. New synthetic fixtures and provenance: `tests/fixtures/refinement_no.npy`, `refinement_slow.npy`, `refinement_very_slow.npy`, `refinement_audio.txt`. No dependency, credential or production configuration changes.
+
+From the project directory, use one local server:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8080
+```
+
+Open `http://localhost:8080/test` and refresh any existing tab. Verification:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+node tests/phase8_browser_unit.cjs
+node tests/phase9_microphone_ui.cjs
+node tests/phase10_microphone_ui.cjs
+node tests/speaker_microphone_ui.cjs
+node tests/bot_first_ui.cjs
+# Existing authorized synthetic fixtures / provider access only:
+.\.venv\Scripts\python.exe scratch/refinement_compare.py
+.\.venv\Scripts\python.exe scratch/bot_first_live.py
 ```

@@ -1,0 +1,7 @@
+; REVIEW ONLY. Reserve a lab-only range after checking existing allocations.
+;@ [general]
+;@ rtpstart=<LAB_RTP_START>
+;@ rtpend=<LAB_RTP_END>
+;@ strictrtp=yes
+;@ srtpreplayprotection=yes
+; No STUN/TURN destination, NAT address or production firewall rule is supplied.
