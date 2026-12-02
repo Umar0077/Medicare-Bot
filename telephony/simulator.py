@@ -30,6 +30,9 @@ from .playout import VirtualClock
 from .monitoring import process_memory
 from .target import SIMULATED_AGENT_ROSTER
 from .vicidial import SimulatedRemoteAgentControl
+from .diagnostics import SimulationFailure,SimulationTimeout,failure_report
+from .monitoring import redact
+from .preflight import validate_required_assets
 
 
 class SyntheticSTT:
@@ -84,12 +87,22 @@ def services_for(transport):
     async def prewarm(*args,**kwargs): pass
     # Strict fake STT means no fallback model or credentials need to be loaded.
     vosk=SimpleNamespace(model=None,model_name='unavailable')
-    services=SessionServices(store.get,ConversationEngine(),tts,metrics,vosk,factory,SmartMicrophone,prewarm)
+    def microphone(*args,**kwargs):
+        transport.microphone_initialization['started']=True
+        try:
+            result=SmartMicrophone(*args,**kwargs)
+        except Exception as exc:
+            transport.microphone_initialization['error']=redact(f'{type(exc).__name__}: {exc}')
+            raise
+        transport.microphone_initialization['completed']=True
+        return result
+    services=SessionServices(store.get,ConversationEngine(),tts,metrics,vosk,factory,microphone,prewarm)
     return services,clients
 
 
 async def run_one(config,registry,*,scenario='optout',bot_first=True):
     if scenario not in ('optout','handoff','refusal'): raise ValueError('Unknown synthetic scenario')
+    validate_required_assets()
     identity=CallIdentity(); owner=None
     if registry.roster is not None: identity,owner=registry.allocate(identity)
     record=CallRecord(identity)
@@ -103,21 +116,29 @@ async def run_one(config,registry,*,scenario='optout',bot_first=True):
     if owner is None: owner=registry.expect(identity)
     transport.owner=owner
     task=None; cleanup={}; started=time.perf_counter()
-    async def wait(predicate):
-        async with asyncio.timeout(config.initialization_timeout+3):
-            while not predicate():
-                if task and task.done():
-                    task.result(); raise RuntimeError('session_ended_before_expected_event')
-                await asyncio.sleep(.005)
+    async def wait(predicate,stage):
+        try:
+            async with asyncio.timeout(config.initialization_timeout+3):
+                while not predicate():
+                    if transport.microphone_initialization['error']:
+                        raise SimulationFailure(failure_report(transport,stage,'microphone_initialization_failed',task))
+                    if record.technical_failure:
+                        raise SimulationFailure(failure_report(transport,stage,'technical_failure',task))
+                    if task and task.done():
+                        task.result()
+                        raise SimulationFailure(failure_report(transport,stage,'session_ended_before_expected_event',task))
+                    await asyncio.sleep(.005)
+        except TimeoutError as exc:
+            raise SimulationTimeout(failure_report(transport,stage,'deadline_expired',task)) from exc
     try:
         await transport.feed_media(encode(Frame(1,identity.media_id.bytes)))
         task=asyncio.create_task(session.run(transport,str(identity.conversation_id),session_id=str(identity.conversation_id)))
-        await wait(lambda:clients and clients[-1].connected)
+        await wait(lambda:clients and clients[-1].connected,'stt_connected')
         count=0
         if bot_first:
-            await wait(lambda:transport.playout.completed>=1);count=1
+            await wait(lambda:transport.playout.completed>=1,'first_playout');count=1
         else:
-            await transport.submit_transcript('Hello');await wait(lambda:transport.playout.completed>=1);count=1
+            await transport.submit_transcript('Hello');await wait(lambda:transport.playout.completed>=1,'first_playout');count=1
         # Include a real framed narrowband input burst through the resampler and
         # stable neural microphone. It is silence, so cannot create consent.
         kind=0x10 if config.sample_rate==8000 else 0x12
@@ -126,7 +147,7 @@ async def run_one(config,registry,*,scenario='optout',bot_first=True):
         if scenario=='refusal': script=["I'm doing well",'No']
         for phrase in script:
             await transport.submit_transcript(phrase)
-            count+=1; await wait(lambda:transport.playout.completed>=count)
+            count+=1; await wait(lambda:transport.playout.completed>=count,'response_playout')
         await asyncio.wait_for(task,config.initialization_timeout+3)
         if scenario=='handoff':
             await lifecycle.observe(CallEvent(uuid4(),identity.internal_id,'handoff_complete',time.monotonic(),
@@ -162,6 +183,7 @@ async def run_one(config,registry,*,scenario='optout',bot_first=True):
 async def run_simulation(count=1,scenario='optout',config=None):
     config=config or SimulationConfig()
     if count<1 or count>config.max_sessions:raise ValueError('Requested sessions exceed configured capacity')
+    validate_required_assets()
     capacity=Capacity(config)
     # Explicit synthetic availability only; no claim about the real inventory.
     registry=CallRegistry(capacity,agent_roster=SIMULATED_AGENT_ROSTER,available_agents=SIMULATED_AGENT_ROSTER[:min(config.max_sessions,49)])

@@ -153,6 +153,11 @@ not a hash-locked, clean-rebuilt or Linux-tested dependency set.
 
 ## Linux compatibility status
 
+Update: the subsequent [Linux startup verification](linux-telephony-startup.md)
+executed Ubuntu 22.04.5 / Python 3.12.14 regressions and corrected the required
+Silero filename documentation. The paragraph below records the earlier audit's
+environment limitations, not the latest verification status.
+
 **Not executed on Linux.** WSL inventory returned E_ACCESSDENIED; the Docker
 Linux engine pipe was absent. No environment was started, installed or altered.
 Installed NumPy, ONNX Runtime, miniaudio and Vosk wheel tags are Windows x64, so

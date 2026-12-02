@@ -51,8 +51,14 @@ Imports do not start telephony, and main.py does not import/start this package.
 The CLI reads process environment only. `.env.telephony.example` describes
 supported fields and comments on future requirements; it is not auto-loaded.
 Leave all external feature flags false. Any true external flag is rejected.
-No credentials are required for fake providers. Existing local Silero assets
-must be available; the separate recognition benchmark also needs local Vosk.
+No credentials are required for fake providers. The required Silero asset is
+exactly `assets/silero/silero_vad_v5.1.onnx`, not the upstream download basename
+`silero_vad.onnx`. Validate it with `python scripts/check_telephony_assets.py`
+before simulation. The CLI now rejects missing, unreadable or checksum-mismatched
+assets before admitting calls; it never downloads or renames a model automatically.
+See [Linux setup and failure diagnostics](linux-telephony-startup.md) for the pinned
+checksum, safe filename correction and Linux verification commands. GTCRN is not
+used by Stable/synthetic telephony; the separate recognition benchmark needs Vosk.
 
 The CLI uses a virtual playout clock to make tests fast and deterministic.
 Queue ages are simulated time; processing/wall/CPU times are measured host time.
@@ -70,6 +76,7 @@ node tests/phase9_microphone_ui.cjs
 node tests/phase10_microphone_ui.cjs
 node tests/speaker_microphone_ui.cjs
 node tests/bot_first_ui.cjs
+node tests/quiet_speech_ui.cjs
 .\.venv\Scripts\python.exe tests/benchmark_telephony_audio.py
 ```
 

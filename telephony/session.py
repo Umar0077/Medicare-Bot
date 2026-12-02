@@ -31,6 +31,10 @@ class SimulationTransport:
         self.models_ready=False; self.providers_ready=False; self.transcript_rejections=0
         self.speech_generations=set()
         self.ended_generation=None
+        self.microphone_initialization={'started':False,'completed':False,'error':None}
+        self.decoded_segments=self.decoded_pcm_bytes=self.decode_failures=0
+        self.generation_changes=self.audio_end_events=0
+        self.completion_enqueued=self.completion_received=0
 
     async def _put(self,message):
         if self.closed: return
@@ -57,6 +61,7 @@ class SimulationTransport:
         except TimeoutError:
             await self.lifecycle.technical_failure('idle_timeout'); return SessionInput('disconnect')
         if message.kind=='audio': self.registry.capacity.release_frame()
+        if message.kind=='playout_complete':self.completion_received+=1
         if self.opened: self.registry.touch(self.identity.internal_id,self.owner)
         return message
 
@@ -109,13 +114,15 @@ class SimulationTransport:
         if payload.get('type')=='state':
             self.stage=payload.get('state',self.stage); self.epoch=payload.get('session_epoch',self.epoch)
             self.providers_ready=str(payload.get('stt_conn_status','')).startswith('Connected')
-            self.models_ready=bool(payload.get('smart_microphone',{})) or self.models_ready
+            microphone=payload.get('smart_microphone',{})
+            if microphone:self.models_ready=not bool(microphone.get('error'))
         elif payload.get('type')=='smart_mic':
             self.models_ready=not bool(payload.get('error'))
         if (self.opened and self.providers_ready and self.models_ready
                 and self.lifecycle.record.state==CallState.PREPARING): await self.lifecycle.ready()
         action=payload.get('action')
         if action in {'generation','stop_playback'}:
+            self.generation_changes+=1
             generation=payload['generation_id']
             if generation>=self.playout.generation:
                 self.playout.cancel(generation)
@@ -124,6 +131,7 @@ class SimulationTransport:
                 self.output_resampler=PCMResampler(16000,self.config.sample_rate)
                 self.output_framer=PCMFramer(self.config.sample_rate*self.config.frame_ms//1000,self.config.max_buffer_ms*self.config.sample_rate//500)
         elif action=='audio_end':
+            self.audio_end_events+=1
             generation=payload['generation_id']
             if generation==self.playout.generation:
                 if self.ended_generation==generation: return
@@ -148,6 +156,7 @@ class SimulationTransport:
         try:
             if await self.playout.drain(generation):
                 await self._put(SessionInput('playout_complete',generation_id=generation))
+                self.completion_enqueued+=1
         except asyncio.CancelledError: raise
         except Exception:
             await self.lifecycle.technical_failure('playout_failure'); await self._put(SessionInput('disconnect'))
@@ -160,6 +169,7 @@ class SimulationTransport:
             # Decode bounded segments outside the event loop. No decoder instance is
             # shared between calls. Only this coroutine feeds the stateful resampler.
             decoded=await asyncio.to_thread(self.decoder.decode,EncodedSpeech(data,content_type,provider,voice))
+            self.decoded_segments+=1;self.decoded_pcm_bytes+=len(decoded)
             if generation_id!=self.playout.generation:return
             self.speech_generations.add(generation_id)
             for offset in range(0,len(decoded),2048):
@@ -167,6 +177,7 @@ class SimulationTransport:
                 output=self.output_resampler.process(decoded[offset:offset+2048])
                 for frame in self.output_framer.push(output): await self.playout.enqueue(generation_id,frame)
         except Exception:
+            self.decode_failures+=1
             await self.lifecycle.technical_failure('synthesis_failure')
             await self._put(SessionInput('disconnect')); raise
 

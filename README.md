@@ -770,7 +770,18 @@ node tests/phase9_microphone_ui.cjs
 node tests/phase10_microphone_ui.cjs
 node tests/speaker_microphone_ui.cjs
 node tests/bot_first_ui.cjs
+node tests/quiet_speech_ui.cjs
 # Existing authorized synthetic fixtures / provider access only:
 .\.venv\Scripts\python.exe scratch/refinement_compare.py
 .\.venv\Scripts\python.exe scratch/bot_first_live.py
 ```
+
+### Linux synthetic telephony startup
+
+The pinned Silero v5.1 model must be installed as
+`assets/silero/silero_vad_v5.1.onnx`. The upstream basename `silero_vad.onnx`
+will not be loaded. Run `python scripts/check_telephony_assets.py` before
+`python -m telephony --sessions 1 --scenario handoff`.
+See [Linux asset setup, diagnostics and regression commands](docs/linux-telephony-startup.md).
+The simulator fails before admission for missing/unreadable/wrong-checksum assets;
+no external telephony operations are enabled.
