@@ -238,6 +238,19 @@ def _matches_any(text: str, patterns: list[str]) -> bool:
     return any(re.search(p, text, re.I) for p in patterns)
 
 
+def is_explicit_agent_consent(text: str) -> bool:
+    """A narrow affirmative answer; the caller must already be at the consent gate.
+
+    Full matching deliberately excludes questions, conditions, uncertainty and
+    appended withdrawals. A general request for an agent is not consent.
+    """
+    low = text.strip().lower().replace("’", "'")
+    return bool(re.fullmatch(
+        r"yes[,.!]?\s+(?:i would|i'd)\s+like\s+to\s+(?:speak|talk)\s+(?:with|to)\s+"
+        r"(?:a\s+)?(?:licensed\s+)?(?:insurance\s+)?(?:representative|agent|person|human)"
+        r"(?:,?\s+please)?[.!]?", low))
+
+
 def detect_global_intent(text: str) -> CustomerIntent:
     """Detect customer intent with strict priority for opt-out/termination."""
     low = text.strip().lower().replace("’", "'")

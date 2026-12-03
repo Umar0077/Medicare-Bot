@@ -71,6 +71,36 @@ class SIPLabTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse((await self.lab.dispatch({'op':'health'}))['http_required_for_reception'])
         self.assertEqual(await self.lab.route(claim['handle'],'1700000000.1'),{'route':'DENY'})
 
+    async def test_harness_dialogue_grants_return_only_after_explicit_consent(self):
+        # Scripted transcripts and simulated AMI: tests shared orchestration, not ASR or native SIP.
+        from scripts.synthetic_sip_acceptance import PHRASES
+        claim,transport,_=await self.call()
+        self.lab.observer_ready=True
+        await self.lab.event(event('Newstate','1700000000.1',ChannelStateDesc='Up'))
+        self.writer.write(encode(Frame(0x10,bytes(1280))))
+        await self.writer.drain()
+        for phrase in ('greeting','permission','coverage','age'):
+            before=transport.completion_received
+            await transport.submit_transcript(PHRASES[phrase])
+            try:
+                await self.wait(lambda:transport.completion_received>before and transport.listening_generation==transport.ended_generation)
+            except TimeoutError:
+                self.fail(f'No listening response for {phrase}: {self.lab.calls[claim["handle"]]["bot_text"]}')
+            self.assertFalse(transport.lifecycle.record.consent)
+            self.assertEqual(await self.lab.route(claim['handle'],'1700000000.1'),{'route':'DENY'})
+        await transport.submit_transcript(PHRASES['consent'])
+        await self.wait(lambda:transport.closed)
+        self.assertTrue(transport.lifecycle.record.consent)
+        self.assertEqual(transport.lifecycle.record.conversation_outcome,'TRANSFER_READY')
+        self.assertEqual(await self.lab.route(claim['handle'],'1700000000.1'),{'route':'25003'})
+        self.assertNotEqual(transport.lifecycle.record.handoff,Handoff.VERIFIED)
+        await self.lab.event(event('DialBegin','1700000000.1',DestUniqueid='1700000000.2',DestChannel='SIP/LAB_RETURN-00000001'))
+        await self.lab.event(event('DialEnd','1700000000.1',DestUniqueid='1700000000.2',DialStatus='ANSWER'))
+        self.assertNotEqual(transport.lifecycle.record.handoff,Handoff.VERIFIED)
+        for uid in ('1700000000.1','1700000000.2'):
+            await self.lab.event(event('BridgeEnter',uid,BridgeUniqueid='bridge-1'))
+        self.assertEqual(transport.lifecycle.record.handoff,Handoff.VERIFIED)
+
     async def test_isolated_media_close_emits_protocol_end_not_fake_completion(self):
         _,transport,reader=await self.call()
         completed=transport.completion_received

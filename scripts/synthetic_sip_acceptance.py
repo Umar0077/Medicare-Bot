@@ -54,6 +54,31 @@ def transcribe(path,key):
             'method':'real Nova-3 prerecorded ASR; not human listening'}
 
 
+def semantic_checks(scenario, caller_transcript, call, *, closer_transcript='', closer_connected=False):
+    """Named assertions on recorded ASR, never a substitute engine transcript."""
+    text=re.sub('[^a-z0-9 ]','',caller_transcript.lower())
+    if scenario=='greeting':
+        return {'medicare_topic_heard':'medicare' in text,
+                'call_purpose_heard':'call' in text,
+                'automated_identity_heard':'automated assistant' in text}
+    if scenario=='handoff':
+        return {'closer_phrase_heard_by_caller':'violet seven' in text,
+                'caller_phrase_heard_by_closer':'copper nine' in closer_transcript.lower(),
+                'private_bridge_verified':call.get('handoff')=='verified',
+                'explicit_transfer_outcome':call.get('conversation_outcome')=='TRANSFER_READY'}
+    if scenario=='withdraw_ringing':
+        return {'retained_media_stop_observed':bool(call.get('guard_stopped')),
+                'closer_not_connected':not closer_connected,
+                'fictional_suppression_persisted':bool(call.get('suppression_persisted'))}
+    if scenario not in {'refusal','optout'}:
+        raise ValueError('unknown_semantic_scenario')
+    return {'termination_acknowledgment_heard':any(word in text for word in ('understood','goodbye','thank')),
+            'no_unverified_dnc_claim':'adding your number' not in text,
+            'no_continued_screening':'two quick' not in text and 'would that be okay' not in text,
+            'expected_stop_outcome':call.get('conversation_outcome')==('DO_NOT_CALL' if scenario=='optout' else 'NOT_INTERESTED'),
+            'closer_not_connected':not closer_connected}
+
+
 async def execute(args):
     output=Path(args.output);output.mkdir(mode=0o700,parents=True,exist_ok=False)
     report={'status':'FAIL','scope':'private_loopback_SIP_only','vicidial_side_verified':False,'cases':[],'stage':'private_startup'}
@@ -191,20 +216,14 @@ async def execute(args):
                 caller_asr=await asyncio.to_thread(transcribe,folder/'caller-received.wav',key)
                 case['caller_received_asr']=caller_asr
                 case['caller_sent_asr']=await asyncio.to_thread(transcribe,folder/'caller-sent.wav',key)
-                text=re.sub('[^a-z0-9 ]','',caller_asr['transcript'].lower())
-                semantic=False
+                closer_asr={'transcript':''}
                 if scenario=='handoff':
                     closer_asr=await asyncio.to_thread(transcribe,folder/'closer-received.wav',key)
                     case['closer_received_asr']=closer_asr
-                    semantic='violet seven' in text and 'copper nine' in closer_asr['transcript'].lower()
-                elif scenario=='greeting':semantic='medicare' in text and 'call' in text
-                elif scenario=='withdraw_ringing':semantic=case['call'].get('guard_stopped') and not closer.connected.is_set()
-                else:
-                    semantic=any(word in text for word in ('understood','goodbye','thank')) and 'adding your number' not in text
-                    semantic=semantic and 'two quick' not in text and 'would that be okay' not in text
-                    expected='DO_NOT_CALL' if scenario=='optout' else 'NOT_INTERESTED'
-                    semantic=semantic and case['call'].get('conversation_outcome')==expected
-                case['status']='PASS_PRIVATE_LAB_ASR_CRITERIA' if semantic else 'FAIL_SEMANTIC_CRITERIA'
+                case['semantic_checks']=semantic_checks(scenario,caller_asr['transcript'],case['call'],
+                    closer_transcript=closer_asr['transcript'],closer_connected=closer.connected.is_set())
+                case['failed_semantic_checks']=[name for name,passed in case['semantic_checks'].items() if not passed]
+                case['status']='PASS_PRIVATE_LAB_ASR_CRITERIA' if not case['failed_semantic_checks'] else 'FAIL_SEMANTIC_CRITERIA'
             (folder/'report.json').write_text(json.dumps(case,indent=2)+'\n')
             (output/'report.json').write_text(json.dumps(report,indent=2)+'\n')
             if not case['status'].startswith('PASS_'):break

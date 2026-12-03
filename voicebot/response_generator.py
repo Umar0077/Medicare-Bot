@@ -135,12 +135,19 @@ class NaturalResponseGenerator:
         resume_question: str,
     ) -> str:
         low = user_text.lower()
+        def finish(reply: str) -> str:
+            # First-turn purpose questions must disclose identity before the
+            # session marks its introduction delivered, including selling/scam variants.
+            if not ctx.introduction_delivered and 'automated assistant' not in reply:
+                reply = f"I'm {cfg.bot_name}, an automated assistant with {cfg.company_name}. " + reply
+            return self.ensure_non_repetitive(ctx, reply, cfg)
+
         if "scam" in low:
             reply = (
                 f"I understand why you're checking—I'm {cfg.bot_name}, an automated assistant "
                 f"with {cfg.company_name}, and there's no obligation at all. {resume_question}"
             )
-            return self.ensure_non_repetitive(ctx, reply, cfg)
+            return finish(reply)
 
         if "selling" in low:
             reply = (
@@ -148,28 +155,21 @@ class NaturalResponseGenerator:
                 "I'm just asking two quick Medicare-related questions to see if you'd like to "
                 f"speak with a licensed insurance agent. {resume_question}"
             )
-            return self.ensure_non_repetitive(ctx, reply, cfg)
+            return finish(reply)
 
         if ctx.state in {ConversationState.WAITING_FOR_USER, ConversationState.WAITING_GREETING_RESPONSE}:
-            if ctx.introduction_delivered:
-                reply = (
-                    "I'm here to ask a couple of Medicare-related questions—there's no obligation—"
-                    "if that's okay with you."
-                )
-            else:
-                ctx.introduction_delivered = True
-                reply = (
-                    f"I'm {cfg.bot_name}, an automated assistant with {cfg.company_name}. "
-                    "I'm here to ask a couple of Medicare-related questions—there's no obligation—"
-                    "if that's okay with you."
-                )
-            return self.ensure_non_repetitive(ctx, reply, cfg)
+            purpose = "I'm here to ask" if ctx.introduction_delivered else "I'm calling to ask"
+            reply = (
+                f"{purpose} a couple of Medicare-related questions—there's no obligation—"
+                "if that's okay with you."
+            )
+            return finish(reply)
 
         reply = (
             "I'm just asking two quick Medicare-related questions to see if you'd like to "
             f"speak with a licensed insurance agent—there's no obligation. {resume_question}"
         )
-        return self.ensure_non_repetitive(ctx, reply, cfg)
+        return finish(reply)
 
     def compose_repeat_reply(
         self,

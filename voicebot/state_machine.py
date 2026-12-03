@@ -23,6 +23,7 @@ from .nlu import (
     detect_voluntary_low_income,
     interpret_medicare_coverage,
     is_prompt_injection,
+    is_explicit_agent_consent,
     is_simple_greeting,
     is_unwell_response,
     mentions_medicare_card,
@@ -193,6 +194,9 @@ class ConversationEngine:
 
         # 4. Human agent request (must still respect screening/consent rules)
         if intent == CustomerIntent.HUMAN_AGENT_REQUEST:
+            if ctx.state == ConversationState.TRANSFER_CONSENT and is_explicit_agent_consent(safe_text):
+                # The consent handler independently rechecks screening and DNC.
+                return self._handle_transfer_consent(ctx, cfg, safe_text, CustomerIntent.CONFIRMED_ANSWER, used_llm)
             ctx.record_event("HUMAN_AGENT_REQUEST")
             if (
                 ctx.screening_evaluation
@@ -237,9 +241,9 @@ class ConversationEngine:
             if ctx.state == ConversationState.WAITING_FOR_USER:
                 ctx.state = ConversationState.WAITING_GREETING_RESPONSE
             ctx.purpose_disclosed = True
-            ctx.introduction_delivered = True
             resume_q = self._resume_question(ctx, cfg)
             reply = self._nlg.compose_purpose_reply(ctx, cfg, safe_text, resume_q)
+            ctx.introduction_delivered = True
             return self._finish_turn(ctx, reply, ctx.state, intent, used_llm=used_llm)
 
         # 6. Communication-recovery & repeat requests (never exhaust normal clarification retries)
