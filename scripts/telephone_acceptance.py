@@ -14,7 +14,8 @@ import sys
 import tempfile
 import time
 from types import SimpleNamespace
-from uuid import UUID
+from uuid import UUID, uuid4
+from datetime import datetime, timezone
 import wave
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -26,6 +27,8 @@ from telephony.models import CallIdentity
 from telephony.native_lab import MockCloserEndpoint
 from telephony.registry import CallRegistry
 from scripts.verify_native_asterisk import configuration, command, audio_evidence
+from telephony.asterisk_lab import (CONFIRMED_MODULE_DIR, MODULES, StartupError,
+    validate_modules, validate_private_directories, diagnostic_summary)
 
 CONTROL = '/run/medicare-telephone-gateway/control.sock'
 PHRASES = {
@@ -80,7 +83,7 @@ async def synthesize(scenario):
         await resampler.close()
 
 
-def private_config(root, ticket, port):
+def private_config(root, ticket, port, module_dir=CONFIRMED_MODULE_DIR):
     """Reuse the verified native lab config; replace only synthetic caller routing."""
     uid = UUID(ticket)
     if uid.version != 4 or not 1024 <= port <= 65535 or port in (8380, 9021, 9022, 9023):
@@ -88,7 +91,7 @@ def private_config(root, ticket, port):
     # Paths are interpolated into dialplan/CLI. Never accept shell/dialplan syntax.
     if not re.fullmatch(r'/[A-Za-z0-9_./-]+', str(root)):
         raise ValueError('unsafe_private_path')
-    configuration(root, SimpleNamespace(identity=SimpleNamespace(media_id=uid)), port)
+    configuration(root, SimpleNamespace(identity=SimpleNamespace(media_id=uid)), port, module_dir)
     path = root / 'extensions.conf'
     text = path.read_text().replace(f't({root}/outgoing.wav)', f't({root}/outgoing.sln)')
     text += f'''\n[lab-caller]
@@ -181,37 +184,79 @@ async def mocked_contracts():
             'deployed_build_verified': False, 'native_transfer_verified': False}
 
 
-async def run_native(root, scenario, report):
-    report['stage'] = 'gateway_idle_check'
-    before = await control({'op': 'health'})
-    if not idle(before) or before.get('port') != 9024 or before.get('call_control') != 'mocked':
-        raise RuntimeError('gateway_must_be_idle_on_9024_with_mocked_control')
-    if (before.get('stt'), before.get('voice'), before.get('rate')) != ('nova-3', 'en-US-EmmaNeural', '+20%'):
-        raise RuntimeError('unexpected_gateway_provider_settings')
-    report['stage'] = 'synthetic_caller_synthesis'
-    speech = await synthesize(scenario)  # Complete before minting a short-lived ticket.
+async def run_native(root, scenario, report, module_dir=CONFIRMED_MODULE_DIR, startup_only=False):
     ticket = None
     process = None
+    before = None
+    originated = False
+    session_passed = False
     config = root / 'asterisk.conf'
     try:
+        report['stage'] = 'module_preflight'
+        report['module_preflight'] = await asyncio.to_thread(validate_modules, module_dir)
+        # This UUID is NOT an admission. No channel is originated during startup.
+        placeholder = str(uuid4())
+        report['stage'] = 'private_directory_validation'
+        private_config(root, placeholder, 9024, module_dir)
+        validate_private_directories(root)
+        report['stage'] = 'private_asterisk_start'
+        with (root / 'private-console.log').open('wb') as log:
+            process = await asyncio.create_subprocess_exec('/usr/sbin/asterisk', '-f', '-n', '-C', str(config), stdout=log, stderr=log,
+                env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'HOME': str(root/'data')})
+        async def ready():
+            if process.returncode is not None:
+                raise StartupError('private_asterisk_exited', child_exit_code=process.returncode)
+            if not (root / 'run/asterisk.ctl').exists():
+                return False
+            try:
+                version = await command(config, 'core show version')
+            except (RuntimeError, TimeoutError):
+                return False  # Socket existence alone is not CLI readiness.
+            version_match = re.search(r'\bAsterisk (18\.10\.0(?:[~+_-][A-Za-z0-9.+~_-]+)?)(?:\s|$)', version)
+            if not version_match:
+                raise StartupError('private_asterisk_version_mismatch')
+            report['asterisk_version'] = version_match.group(1)
+            return True
+        await wait_until(ready, 15)
+        report['stage'] = 'private_configuration_validation'
+        settings = await command(config, 'core show settings')
+        if report['module_preflight']['module_directory'] not in settings or str(root/'run') not in settings:
+            raise StartupError('private_runtime_directories_mismatch')
+        missing = []
+        for module in MODULES:
+            output = await command(config, f'module show like {module}.so')
+            if not re.search(r'^'+re.escape(module)+r'\.so\s+.*\bRunning\b', output, re.M):
+                missing.append(module+'.so')
+        if missing:
+            raise StartupError('private_modules_not_running', missing_modules=missing)
+        if 'AudioSocket(' not in await command(config, 'dialplan show 79791@lab-ingress'):
+            raise StartupError('private_dialplan_not_loaded')
+        if 'Playback(' not in await command(config, 'dialplan show 25003@lab-closer'):
+            raise StartupError('private_closer_dialplan_not_loaded')
+        report['startup'] = 'PASS'
+        if startup_only:
+            return
+        report['stage'] = 'gateway_idle_check'
+        before = await control({'op': 'health'})
+        if not idle(before) or before.get('port') != 9024 or before.get('call_control') != 'mocked':
+            raise StartupError('gateway_must_be_idle_on_9024_with_mocked_control')
+        if (before.get('stt'), before.get('voice'), before.get('rate')) != ('nova-3', 'en-US-EmmaNeural', '+20%'):
+            raise StartupError('unexpected_gateway_provider_settings')
+        report['stage'] = 'synthetic_caller_synthesis'
+        speech = await synthesize(scenario)
+        (root / 'speech.sln').write_bytes(speech)
         report['stage'] = 'admission'
         ticket = (await control({'op': 'admit', 'synthetic_only': True,
                                 'mode': 'user_first' if scenario == 'greeting' else 'bot_first'}))['uuid']
-        private_config(root, ticket, 9024)
-        (root / 'speech.sln').write_bytes(speech)
-        report['stage'] = 'private_asterisk_start'
-        with (root / 'private-console.log').open('wb') as log:
-            process = await asyncio.create_subprocess_exec('/usr/sbin/asterisk', '-f', '-n', '-C', str(config), stdout=log, stderr=log)
-        async def ready():
-            if process.returncode is not None:
-                raise RuntimeError('private_asterisk_exited')
-            if not (root / 'run/asterisk.ctl').exists():
-                return False
-            return '18.10.0' in await command(config, 'core show version')
-        await wait_until(ready, 15)
-        modules = await command(config, 'module show like audiosocket')
-        if not all(name in modules for name in ('app_audiosocket.so', 'res_audiosocket.so')):
-            raise RuntimeError('private_audiosocket_modules_missing')
+        if UUID(ticket).version != 4:
+            raise StartupError('invalid_gateway_admission')
+        path = root/'extensions.conf'
+        path.write_text(path.read_text().replace(placeholder, ticket))
+        # Reload ONLY the private process's dialplan, never the production PBX.
+        await command(config, 'dialplan reload')
+        if ticket not in await command(config, 'dialplan show 79791@lab-ingress'):
+            raise StartupError('private_admission_route_not_loaded')
+        originated = True
         await command(config, 'channel originate Local/79791@lab-ingress/n application Wait 65')
         report['stage'] = 'speech_trigger'
         observer = OutputObserver()
@@ -246,6 +291,12 @@ async def run_native(root, scenario, report):
         await wait_until(closer_finished, 8)
         report['closer_endpoint'] = audio_evidence(root/'closer.wav', 880)
         report['native_transfer_verified'] = False
+        session_passed = True
+    except BaseException as exc:
+        report['failed_stage'] = report['stage']
+        report['startup_error'] = exc.details if isinstance(exc, StartupError) else {
+            'reason': type(exc).__name__, 'errno': getattr(exc, 'errno', None)}
+        raise
     finally:
         # Independent cleanup: a private PBX failure cannot skip ticket revocation.
         failures = []
@@ -259,6 +310,8 @@ async def run_native(root, scenario, report):
                     await asyncio.wait_for(process.wait(), 5)
         except Exception:
             failures.append('private_asterisk_cleanup_failed')
+        report['child_exit_code'] = process.returncode if process else None
+        report['startup_log_summary'] = diagnostic_summary(root/'private-console.log')
         if ticket:
             try:
                 await control({'op': 'revoke', 'uuid': ticket})
@@ -267,30 +320,39 @@ async def run_native(root, scenario, report):
         try:
             async def cleaned():
                 return idle(await control({'op': 'health'}))
-            await wait_until(cleaned, 12)
-            after = await control({'op': 'health'})
-            report['cleanup'] = 'PASS'
-            report['gateway_errors_delta'] = after['errors']-before['errors']
-            if report['gateway_errors_delta'] != 0 or after['accepted'] != before['accepted']+1:
-                failures.append('gateway_session_count_or_error')
+            if ticket:
+                await wait_until(cleaned, 12)
+                after = await control({'op': 'health'})
+                delta = after['accepted']-before['accepted']
+                report['gateway_accepted_delta'] = delta
+                report['gateway_errors_delta'] = after['errors']-before['errors']
+                allowed = {1} if session_passed else ({0, 1} if originated else {0})
+                if report['gateway_errors_delta'] != 0 or delta not in allowed:
+                    failures.append('gateway_session_count_or_error')
         except Exception:
             failures.append('gateway_cleanup_unverified')
         if failures:
+            report['cleanup'] = 'FAIL'
             report['cleanup_errors'] = failures
-            raise RuntimeError('acceptance_cleanup_or_session_failed')
+            if 'failed_stage' not in report:
+                report['failed_stage'] = 'cleanup'
+                report['startup_error'] = {'reason': 'acceptance_cleanup_or_session_failed'}
+                raise StartupError('acceptance_cleanup_or_session_failed')
+        else:
+            report['cleanup'] = 'PASS'
 
 
 async def execute(args):
-    report = {'baseline': 'dda5b6d', 'production_enabled': False, 'scenario': args.scenario,
+    report = {'baseline': 'b80eaa1', 'production_enabled': False, 'scenario': args.scenario,
               'status': 'FAIL', 'real_provider_acceptance': 'NOT_RUN'}
     report['contracts'] = await mocked_contracts()
     if args.contracts_only:
         report['status'] = 'PASS_MOCK_ONLY'
         print(json.dumps(report, indent=2))
         return 0
-    if sys.platform != 'linux' or os.geteuid() == 0 or not args.authorized_synthetic:
+    if sys.platform != 'linux' or os.geteuid() == 0 or (not args.startup_only and not args.authorized_synthetic):
         raise ValueError('nonroot_linux_and_explicit_synthetic_authorization_required')
-    output = Path(args.output).resolve()
+    output = Path(args.output or ('telephone-acceptance-'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ'))).resolve()
     output.mkdir(mode=0o700, parents=False, exist_ok=False)
     os.chmod(output, 0o700)
     loop = asyncio.get_running_loop()
@@ -301,10 +363,12 @@ async def execute(args):
         with tempfile.TemporaryDirectory(prefix='lisa-accept-', dir='/tmp') as folder:
             root = Path(folder)
             try:
-                report['real_provider_acceptance'] = 'REQUESTED_NOT_VERIFIED'
-                await run_native(root, args.scenario, report)
-                report['status'] = 'PENDING_AUDIO_REVIEW'
-                report['real_provider_acceptance'] = 'MEDIA_CHECKS_PASS_SEMANTICS_UNVERIFIED'
+                if not args.startup_only:
+                    report['real_provider_acceptance'] = 'REQUESTED_NOT_VERIFIED'
+                await run_native(root, args.scenario, report, args.module_dir, args.startup_only)
+                report['status'] = 'PASS_STARTUP_ONLY' if args.startup_only else 'PENDING_AUDIO_REVIEW'
+                if not args.startup_only:
+                    report['real_provider_acceptance'] = 'MEDIA_CHECKS_PASS_SEMANTICS_UNVERIFIED'
             finally:
                 # Copy only bounded synthetic audio, never UUID-bearing dialplan/logs.
                 for name in ('incoming.wav', 'outgoing.sln', 'closer.wav'):
@@ -324,15 +388,18 @@ async def execute(args):
     finally:
         (output/'report.json').write_text(json.dumps(report, indent=2)+'\n')
         print(json.dumps(report, indent=2))
-    return 2 if report['status'] == 'PENDING_AUDIO_REVIEW' else 1
+    return {'PENDING_AUDIO_REVIEW': 2, 'PASS_STARTUP_ONLY': 0}.get(report['status'], 1)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--contracts-only', action='store_true')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--contracts-only', action='store_true')
     parser.add_argument('--authorized-synthetic', action='store_true')
+    mode.add_argument('--startup-only', action='store_true', help='Private PBX readiness/cleanup only; no tickets, media or cloud')
+    parser.add_argument('--module-dir', default=CONFIRMED_MODULE_DIR, help='Administrator-verified installed module directory')
     parser.add_argument('--scenario', choices=PHRASES, default='optout')
-    parser.add_argument('--output', default='telephone-acceptance-result')
+    parser.add_argument('--output', help='New result directory; default includes UTC timestamp')
     args = parser.parse_args()
     os.umask(0o077)
     try:

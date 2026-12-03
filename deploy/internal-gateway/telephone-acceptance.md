@@ -1,6 +1,6 @@
 # Medicare Lisa: isolated telephone acceptance
 
-Baseline: `dda5b6d`. Server-reported gateway startup, 9024 listener, admission,
+Startup repair baseline: `b80eaa1`. Server-reported gateway startup, 9024 listener, admission,
 zero restarts, healthy 8380 and operational 9021–9023 are accepted as established.
 No reinstall, systemd repair, production reload or historical simulation matrix
 is part of this procedure.
@@ -45,6 +45,70 @@ module, configuration or runtime directory is changed.
 
 ## Exact setup and execution
 
+The server's confirmed installed module directory is
+`/usr/lib/x86_64-linux-gnu/asterisk/modules`, from `core show settings` and
+`/etc/asterisk/asterisk.conf`. The shared generator previously embedded the wrong
+`/usr/lib/asterisk/modules` path. It now accepts the verified path explicitly;
+there is no automatic fallback or use of `/opt/ast-build-out`. An administrator
+can supply `--module-dir` for a different verified installation. The three
+AudioSocket modules present on the production instance are not proof that this
+non-root private process can load them. This application-mode harness requires
+`app_audiosocket` and `res_audiosocket`; it does not use `chan_audiosocket`.
+
+Before admission or provider access the runner checks every allowlisted module's
+ELF/read access, ancestor traversal and `ldd` shared-library resolution as the
+test UID. It exercises writes in private database, data, keys, log, spool and run
+directories and binds a private UNIX probe socket. It then starts the private PBX,
+checks actual CLI readiness/version, verifies all allowlisted modules are Running,
+and checks the parsed 79791/25003 dialplans. Runtime loader checks catch Asterisk
+symbol/module dependencies that `ldd` alone cannot establish. Autoload stays off.
+`ldd` is used only on trusted, administrator-approved installed modules.
+
+### 1. Review, commit and push from Windows
+
+These commands are supplied for the operator; no commit or push was performed by
+the implementation task. Review only the listed files; do not stage unrelated work.
+
+```powershell
+Set-Location 'C:\Users\aliah\OneDrive\Desktop\FE Bot\voicebot-master'
+git status --short
+git diff --check
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_telephone_acceptance.py -v
+git add -- scripts/telephone_acceptance.py scripts/verify_native_asterisk.py telephony/asterisk_lab.py tests/test_telephone_acceptance.py deploy/internal-gateway/telephone-acceptance.md deploy/native-lab/README.md
+git diff --cached --stat
+git diff --cached
+git commit -m "Fix private Asterisk module preflight and admission startup ordering"
+git rev-parse HEAD
+git push origin main
+```
+
+### 2. Update the Ubuntu checkout without restarting services
+
+Use the normal repository owner, not the gateway service account. Set the exact
+reviewed commit hash printed above. Stop if the working tree is not clean; preserve
+and reconcile local diagnostic edits rather than stashing/resetting them blindly.
+Record the rollback revision and retain all existing failed acceptance reports.
+
+```bash
+cd /opt/medicare-lab/voicebot
+git status --short
+test -z "$(git status --porcelain)" || { echo 'STOP: reconcile local changes'; exit 1; }
+rollback_rev=$(git rev-parse HEAD)
+update_note=$(mktemp /tmp/lisa-acceptance-update.XXXXXXXX)
+chmod 0600 "$update_note"
+printf '%s\n' "$rollback_rev" > "$update_note"
+printf 'Rollback revision file: %s\n' "$update_note"
+reviewed_commit=REPLACE_WITH_REVIEWED_COMMIT_HASH
+git fetch origin main || exit 1
+git merge-base --is-ancestor "$reviewed_commit" origin/main || exit 1
+git diff --stat HEAD "$reviewed_commit"
+# Check the diff contains only the six reviewed utility/test/doc files.
+git merge --ff-only "$reviewed_commit" || exit 1
+.venv/bin/python -m unittest discover -s tests -p test_telephone_acceptance.py -v
+```
+
+### 3. Validate startup, then execute acceptance
+
 Have the administrator review the new utility and runbook and make the reviewed
 files available in the existing checkout through the normal source-update process.
 Do not overwrite local diagnostic edits. Nothing below installs packages or units.
@@ -59,31 +123,39 @@ git rev-parse HEAD
 sudo -u medicare-gateway test -x /usr/sbin/asterisk
 sudo -u medicare-gateway /usr/sbin/asterisk -V
 # Expected: Asterisk 18.10.0. -V prints version; it does not contact the PBX.
-sudo -u medicare-gateway test -r /usr/lib/asterisk/modules/app_audiosocket.so
-sudo -u medicare-gateway test -r /usr/lib/asterisk/modules/res_audiosocket.so
 sudo -u medicare-gateway .venv/bin/python deploy/internal-gateway/control.py health
 sudo ss -ltnp '( sport = :8380 or sport = :9021 or sport = :9022 or sport = :9023 or sport = :9024 )'
 
-# Offline contract check. No provider or dialer access.
-.venv/bin/python scripts/telephone_acceptance.py --contracts-only
+module_dir=/usr/lib/x86_64-linux-gnu/asterisk/modules
+run_stamp=$(date -u +%Y%m%dT%H%M%S%NZ)
+# Full private startup and cleanup, no admission, no cloud and no media call.
+sudo -u medicare-gateway .venv/bin/python scripts/telephone_acceptance.py \
+  --startup-only --module-dir "$module_dir" \
+  --output "/var/lib/medicare-telephone-gateway/startup-$run_stamp" || { echo 'STOP: startup validation failed'; exit 1; }
+# STOP unless exit code 0 and report status PASS_STARTUP_ONLY with cleanup PASS.
+sudo -u medicare-gateway cat "/var/lib/medicare-telephone-gateway/startup-$run_stamp/report.json"
 
 # Real speech/native media acceptance. Each output directory must be NEW.
 # Run individually and review each result before continuing.
 sudo -u medicare-gateway .venv/bin/python scripts/telephone_acceptance.py \
   --authorized-synthetic --scenario greeting \
-  --output /var/lib/medicare-telephone-gateway/accept-greeting
+  --module-dir "$module_dir" \
+  --output "/var/lib/medicare-telephone-gateway/accept-greeting-$run_stamp"
 
 sudo -u medicare-gateway .venv/bin/python scripts/telephone_acceptance.py \
   --authorized-synthetic --scenario refusal \
-  --output /var/lib/medicare-telephone-gateway/accept-refusal
+  --module-dir "$module_dir" \
+  --output "/var/lib/medicare-telephone-gateway/accept-refusal-$run_stamp"
 
 sudo -u medicare-gateway .venv/bin/python scripts/telephone_acceptance.py \
   --authorized-synthetic --scenario optout \
-  --output /var/lib/medicare-telephone-gateway/accept-optout
+  --module-dir "$module_dir" \
+  --output "/var/lib/medicare-telephone-gateway/accept-optout-$run_stamp"
 
 sudo -u medicare-gateway .venv/bin/python scripts/telephone_acceptance.py \
   --authorized-synthetic --scenario interruption \
-  --output /var/lib/medicare-telephone-gateway/accept-interruption
+  --module-dir "$module_dir" \
+  --output "/var/lib/medicare-telephone-gateway/accept-interruption-$run_stamp"
 ```
 
 Run as the existing **non-root gateway account**, not root and not the production
@@ -92,9 +164,10 @@ Do not weaken the socket permissions, add a control HTTP endpoint, copy the
 Deepgram key or invoke the utility with `sudo` alone. Source files must be readable
 by that account using the existing permissions; do not recursively chmod/chown.
 
-The script synthesizes the caller before obtaining its short-lived admission,
-starts its private PBX, verifies the target version and AudioSocket modules, then
-connects to the existing loopback 9024 listener. The gateway supplies actual Nova-3
+The script validates and starts its private PBX before synthesizing the caller or
+obtaining admission. It then inserts the fresh ticket into the private dialplan
+and reloads **only that private process's dialplan**, verifying the loaded route
+before originating its Local channel to 9024. The gateway supplies actual Nova-3
 recognition and Emma playback through its existing credential mechanism. Tickets
 are never printed or included in reports; the temporary ticket-bearing dialplan
 and private console log are deleted on normal completion/failure.
@@ -113,7 +186,8 @@ only private endpoint/media reachability, **not native VICIdial transfer**.
 
 ## Results and manual pass/fail
 
-Exit codes: `0` = mock contracts passed only; `1` = failure; `2` = automatic native
+Exit codes: `0` = startup-only or mock-contract checks passed (see report status);
+`1` = failure; `2` = automatic native
 media/cleanup checks passed but audio/semantic review remains pending. Do not treat
 exit 2 as complete acceptance or suppress it with an unconditional success flag.
 
@@ -122,6 +196,22 @@ Each real run creates a private directory containing `report.json`, `incoming.wa
 ticket, raw CLI text, credentials or transcript. Recordings contain synthetic
 speech only; use approved access/retention and delete after review. Listen with an
 existing approved WAV player; no new server playback package is needed.
+
+Failures retain `failed_stage`, structured `startup_error` (including module names,
+missing library names, errno or child/CLI exit status when applicable), final child
+exit code and an allowlisted `startup_log_summary` inside `report.json`. Arbitrary
+console text, configuration, credentials and admission UUIDs are not copied.
+The final child exit code may reflect cleanup's SIGTERM; an early crash's original
+exit status is also recorded in `startup_error.child_exit_code`. Fix the named
+installation/access/dependency issue with the administrator; never auto-install,
+change production permissions, or weaken sandboxing. Fresh timestamped output
+directories are used; existing reports are never overwritten.
+
+A failure before admission correctly expects no gateway session. After a ticket
+but before origination, zero accepted sessions is valid cleanup. If origination
+was attempted and then failed, zero or one is possible; a successful media run
+still requires exactly one and zero gateway errors. Cleanup failures are recorded
+separately and do not replace the original startup cause.
 
 | Check | Pass | Fail / unresolved |
 |---|---|---|
@@ -207,14 +297,22 @@ sudo ss -ltnp '( sport = :8380 or sport = :9021 or sport = :9022 or sport = :902
 
 Rollback is to stop the foreground runner with Ctrl-C and stop using the new
 utility. There is no installed route, unit or gateway source change to restore.
-After approved retention, remove only the named result directories:
+Keep all failed reports. To restore only the utility source after stopping the
+foreground runner, use the rollback revision recorded during update:
 
 ```bash
-sudo -u medicare-gateway rm -r -- \
-  /var/lib/medicare-telephone-gateway/accept-greeting \
-  /var/lib/medicare-telephone-gateway/accept-refusal \
-  /var/lib/medicare-telephone-gateway/accept-optout \
-  /var/lib/medicare-telephone-gateway/accept-interruption
+cd /opt/medicare-lab/voicebot
+# Set this to the exact file printed during the update, not a wildcard.
+update_note=/tmp/lisa-acceptance-update.REPLACE_WITH_PRINTED_SUFFIX
+rollback_rev=$(cat "$update_note")
+git status --short
+test -z "$(git status --porcelain)" || { echo 'STOP: preserve subsequent edits'; exit 1; }
+git restore --source="$rollback_rev" --worktree -- \
+  scripts/telephone_acceptance.py scripts/verify_native_asterisk.py \
+  tests/test_telephone_acceptance.py deploy/internal-gateway/telephone-acceptance.md \
+  deploy/native-lab/README.md
+# The new unused helper can remain; do not reset the shared checkout or restart services.
+git diff --stat
 ```
 
 Do not delete the service state directory itself, touch shared assets, restart
@@ -223,7 +321,9 @@ needed because production routes/listeners were never modified.
 
 ## Verification performed in development
 
-* New acceptance utility: **8 tests PASS** (privacy, isolated generated config,
+* Updated acceptance utility: **16 tests PASS** (module paths/readability/dependencies,
+  startup-before-admission, early exit diagnostics, zero-session cleanup, privacy,
+  isolated generated config,
   energy/silence observation, deadlines, busy-gateway refusal and failure cleanup).
 * Existing gateway suite: **9 PASS, 1 Linux-only skip** on Windows/Python 3.12.10.
 * Browser transport parity: **6 PASS**. Python compile and `git diff --check` pass.

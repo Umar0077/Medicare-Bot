@@ -14,6 +14,7 @@ import wave
 import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from telephony.native_lab import InternalTestGateway
+from telephony.asterisk_lab import MODULES, CONFIRMED_MODULE_DIR, module_path, StartupError
 
 
 def isolation_guard():
@@ -50,12 +51,13 @@ def audio_evidence(path, frequency):
                 pcm_energy=float((samples*samples).sum()), energy_fraction=round(energy, 4))
 
 
-def configuration(root, gateway, port):
+def configuration(root, gateway, port, module_dir=CONFIRMED_MODULE_DIR):
+    module_dir = module_path(module_dir)
     for name in ('run', 'log', 'spool', 'data', 'db', 'keys'):
-        (root/name).mkdir()
+        (root/name).mkdir(exist_ok=True)
     (root/'asterisk.conf').write_text(f'''[directories]
 astetcdir => {root}
-astmoddir => /usr/lib/asterisk/modules
+astmoddir => {module_dir}
 astvarlibdir => {root}/data
 astdbdir => {root}/db
 astkeydir => {root}/keys
@@ -69,9 +71,7 @@ verbose = 3
 debug = 0
 nofork = yes
 ''')
-    modules = ('res_timing_timerfd', 'format_sln', 'format_wav', 'bridge_simple',
-               'app_playback', 'app_mixmonitor', 'res_audiosocket', 'app_audiosocket',
-               'pbx_config', 'res_clioriginate')
+    modules = MODULES
     (root/'modules.conf').write_text('[modules]\nautoload=no\n'+''.join(f'load={m}.so\n' for m in modules))
     (root/'logger.conf').write_text('[logfiles]\nconsole => warning,error,notice,verbose\n')
     (root/'manager.conf').write_text('[general]\nenabled=no\nwebenabled=no\n')
@@ -99,9 +99,15 @@ exten => 25003,1,Answer()
 async def command(config, instruction):
     process = await asyncio.create_subprocess_exec('/usr/sbin/asterisk', '-C', str(config), '-rx', instruction,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
-    output, _ = await asyncio.wait_for(process.communicate(), 5)
+    try:
+        output, _ = await asyncio.wait_for(process.communicate(), 5)
+    except BaseException:
+        if process.returncode is None:
+            process.kill()
+            await asyncio.wait_for(process.wait(), 5)
+        raise
     if process.returncode:
-        raise RuntimeError(output.decode(errors='replace'))
+        raise StartupError('private_cli_failed', cli_exit_code=process.returncode)
     return output.decode(errors='replace')
 
 
@@ -111,7 +117,7 @@ async def probe(scenario):
     with tempfile.TemporaryDirectory(prefix='medicare-native-') as directory:
         root = Path(directory)
         port = await gateway.start()
-        configuration(root, gateway, port)
+        configuration(root, gateway, port, os.environ.get('MEDICARE_LAB_MODULE_DIR', CONFIRMED_MODULE_DIR))
         config = root/'asterisk.conf'
         with (root/'console.log').open('wb') as log:
             try:

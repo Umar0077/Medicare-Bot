@@ -106,6 +106,13 @@ cleanup regression tests remain in force.
 
 ## Exact isolated commands
 
+The historical compiled container below explicitly uses its own verified
+`/usr/lib/asterisk/modules` layout via `MEDICARE_LAB_MODULE_DIR`. This is not the
+Ubuntu server layout. The persistent acceptance runner now defaults to the
+administrator-confirmed `/usr/lib/x86_64-linux-gnu/asterisk/modules` and supports
+an explicit reviewed `--module-dir`; neither runner searches alternate build
+artifacts. Do not run or rebuild this historical matrix for the startup repair.
+
 On the existing isolated development Docker host, from the checkout (not on the
 production dialer), reuse the existing Python baseline image. Building installs
 Asterisk only inside a new disposable image, never on the running server. If the
@@ -122,6 +129,7 @@ docker run --rm --name medicare-native-acceptance \
   --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges \
   --cpus 2 --memory 2g --pids-limit 256 \
   --env MEDICARE_NATIVE_LAB=1 \
+  --env MEDICARE_LAB_MODULE_DIR=/usr/lib/asterisk/modules \
   --mount "type=bind,source=$PWD,target=/app,readonly" \
   medicare-native-lab:asterisk18.10 \
   python3.12 scripts/verify_native_asterisk.py > native-acceptance.json
