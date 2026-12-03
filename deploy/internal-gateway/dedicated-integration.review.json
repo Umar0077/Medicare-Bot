@@ -1,0 +1,43 @@
+{
+  "status": "REVIEW_ONLY_NOT_ACTIVATABLE",
+  "server": "65.108.15.117",
+  "project": "/opt/medicare-lab/voicebot",
+  "service": "medicare-telephone-gateway.service",
+  "service_user": "medicare-gateway",
+  "ingress_extension": "79791",
+  "media": {"host": "127.0.0.1", "port": 9024, "protocol": "AudioSocket", "rate_hz": 8000, "channels": 1, "sample_format": "signed_pcm16_le"},
+  "protected_old_bot": {"extension": "77777", "media_ports": [9021, 9022, 9023]},
+  "browser_port": 8380,
+  "private_lab": {"service": "lisa-sip-lab.service", "media_port": 9025, "is_deployment_substitute": false},
+  "routing": {
+    "active_peer": null,
+    "effective_source_context": null,
+    "wildcard_source_file_and_line": null,
+    "include_chain_verified": false,
+    "proposal_context": "medicare-lisa-internal",
+    "existing_context_name_collision_check": "pending",
+    "fallback_allowed": false,
+    "admission_adapter_compatible_with_9024": false,
+    "production_call_control_enabled": false
+  },
+  "handoff": {
+    "previously_confirmed_destination": "25003",
+    "conflicting_later_brief_destination": "25002",
+    "administrator_reconfirmation": "pending",
+    "enabled": false,
+    "connected_evidence_required": true,
+    "disposition_submission_enabled": false
+  },
+  "capacity": {"documented_sessions": 2, "effective_server_value": null, "increase_approved": false},
+  "required_before_activation": [
+    "effective_asterisk_source_and_loaded_context_evidence",
+    "exact_79791_route_owner_and_change_approval",
+    "9024_process_service_and_control_socket_ownership",
+    "call_bound_admission_broker_without_loosening_socket_permissions",
+    "staff_authorization_and_fictional_participant_suppression",
+    "independent_real_pbx_observer_and_cleanup_owner",
+    "closer_destination_and_peer_reconfirmation",
+    "reviewed_backups_reload_scope_and_rollback",
+    "authorized_staff_test_window_no_customer_campaigns"
+  ]
+}

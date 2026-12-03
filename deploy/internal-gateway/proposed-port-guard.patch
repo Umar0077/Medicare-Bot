@@ -1,0 +1,18 @@
+diff --git a/deploy/internal-gateway/run.py b/deploy/internal-gateway/run.py
+--- a/deploy/internal-gateway/run.py
++++ b/deploy/internal-gateway/run.py
+@@ -11,11 +11,11 @@
+ 
+ 
+ def settings(env):
+-    port = int(env.get('GATEWAY_PORT', '9024'))
++    port = int(env.get('GATEWAY_PORT', '0'))
+     sessions = int(env.get('GATEWAY_MAX_SESSIONS', '2'))
+     duration = int(env.get('GATEWAY_SESSION_SECONDS', '180'))
+-    if port in (8380, 9021, 9022, 9023) or not 1024 <= port <= 65535:
+-        raise ValueError('Invalid or protected port')
++    if port != 9024:
++        raise ValueError('Lisa gateway requires explicit GATEWAY_PORT=9024')
+     if not 1 <= sessions <= 4 or not 1 <= duration <= 600:
+         raise ValueError('Invalid resource limits')
+     return port, sessions, duration
