@@ -1,0 +1,38 @@
+; REVIEW ONLY. Every proposed directive is commented and must remain inactive.
+; Not an installable configuration. Context/AGI/peer contracts are not verified.
+; Do not include this file in production or copy these placeholders into a live route.
+;
+; A. Add an exact entry INSIDE the verified context which currently selects the
+; conflicting wildcard. Do not assume a later included context outranks it.
+; The include order, caller-ID-specific matches and any existing exact 79791
+; definition must be reviewed first. Preserve all unrelated wildcard entries.
+;@ [<VERIFIED_EXISTING_INGRESS_CONTEXT>](+)
+;@ exten => 79791,1,Goto(medicare-lisa-internal,79791,1)
+;
+; B. Dedicated context; verify this proposed name is unused before approval.
+; The proposed AGI is NOT implemented/installed for gateway 9024. Do not use
+; sip_lab_agi.py here: its claim/route protocol and UID are incompatible with 9024.
+;@ [medicare-lisa-internal]
+;@ exten => 79791,1,Set(LISA_OK=0)
+;@ same => n,Set(LISA_MEDIA=)
+;@ same => n,Set(LISA_HANDOFF_OK=0)
+;@ same => n,AGI(<REVIEWED_9024_CALL_BOUND_ADMISSION_AGI>,claim)
+;@ same => n,GotoIf($["${LISA_OK}" != "1"]?deny)
+;@ same => n,Answer()
+;@ same => n,TryExec(AudioSocket(${LISA_MEDIA},127.0.0.1:9024))
+;@ same => n,AGI(<REVIEWED_9024_CALL_BOUND_ADMISSION_AGI>,media-ended)
+;@ same => n,Goto(deny)
+;@ same => n(deny),Hangup(21)
+;
+; No route to 77777, no fallback include, no generated/ad-hoc admission UUID.
+; A valid UUID must be minted for this authorized call by the owner service,
+; bound to independently verified PBX/caller identity, then consumed once.
+; Failure, missing AGI, rejected admission, unavailable media or uncertain
+; ownership ends this Lisa attempt. Never redirect it to another bot.
+;
+; Handoff intentionally has NO Dial/Transfer statement in this review draft.
+; 25003 was explicitly confirmed earlier; a later brief mentions 25002.
+; Confirm the destination/peer before enabling anything. A future route requires
+; completed terminal playback, current consent, no withdrawal/suppression,
+; a one-use owned permit, observed answer AND caller/closer bridge evidence.
+; No transfer-success/disposition claim can be derived from TryExec or a permit.
