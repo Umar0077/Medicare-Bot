@@ -73,6 +73,67 @@ def audit_configuration(root,module_dir,python,allow_module_repair=False,probe_p
     return {'blockers':issues,'repairable':repairable,'ports_checked':probe_ports}
 
 
+APPROVED_CREDENTIALS = {'deepgram':'/etc/lisa-sip-lab/deepgram','ami':'/etc/lisa-sip-lab/ami'}
+
+
+def exact_credentials(entries):
+    """249 loads every pair; identical duplicates are safe, conflicts are not."""
+    pairs=[entry.partition(':') for entry in entries]
+    return (all(separator and APPROVED_CREDENTIALS.get(name)==path for name,separator,path in pairs)
+            and {name for name,_,_ in pairs}==set(APPROVED_CREDENTIALS))
+
+
+def cat_credentials(text,files):
+    """Parse cat's ordered fragments, preserving list resets and file boundaries.
+
+    Only the approved literal mappings are accepted; no shell expansion, specifier
+    guessing, or quote removal. In v249 LoadCredential's path is a literal rvalue.
+    Never return raw configuration (which can contain SetCredential secrets).
+    """
+    if not files or len(files)!=len(set(files)) or len(text)>1048576:
+        raise ValueError('credential_fragments_invalid')
+    headers={'# '+path for path in files}
+    seen=[];section=None;pending='';entries=[]
+    for raw in text.splitlines():
+        if raw in headers:
+            if pending or len(seen)>=len(files) or raw!='# '+files[len(seen)]:
+                raise ValueError('credential_fragment_order_invalid')
+            seen.append(raw[2:]);section=None
+            continue
+        line=raw.strip()
+        if not line or line.startswith(('#',';')):continue
+        if not seen:raise ValueError('credential_fragment_header_missing')
+        if line.endswith('\\'):
+            pending+=line[:-1]+' ';continue
+        line=pending+line;pending=''
+        if line.startswith('.include'):raise ValueError('credential_include_unsupported')
+        if line.startswith('['):
+            if not line.endswith(']'):raise ValueError('credential_section_invalid')
+            section=line[1:-1];continue
+        key,separator,value=line.partition('=')
+        if section=='Service' and key.strip()=='LoadCredential':
+            if not separator:raise ValueError('credential_directive_invalid')
+            value=value.strip()
+            if not value:entries.clear()
+            else:entries.append(value)
+    if pending or seen!=files:raise ValueError('credential_fragments_incomplete')
+    return exact_credentials(entries)
+
+
+def credential_declarations(values):
+    if values.get('LoadCredential','').strip()!='[unprintable]':
+        return exact_credentials(values.get('LoadCredential','').split()),'systemctl_show'
+    # cat describes disk files, not necessarily the manager's currently loaded unit.
+    if values.get('NeedDaemonReload')!='no':return False,'unverified_unit_files'
+    files=[values.get('FragmentPath',''),*values.get('DropInPaths','').split()]
+    if not all(re.fullmatch(r'/[A-Za-z0-9_./@:-]+\.(?:service|conf)',path) for path in files):
+        return False,'unverified_unit_files'
+    result=subprocess.run(['systemctl','cat','--no-pager','lisa-sip-lab.service'],capture_output=True,text=True,timeout=10)
+    if result.returncode:return False,'systemctl_cat_failed'
+    try:return cat_credentials(result.stdout,files),'systemctl_cat'
+    except ValueError:return False,'systemctl_cat_unverified'
+
+
 def audit_units():
     problems=[];evidence={}
     expected={'User':'lisa-sip-lab','Group':'lisa-sip-lab','NoNewPrivileges':'yes','ProtectSystem':'strict','ProtectHome':'yes',
@@ -80,16 +141,19 @@ def audit_units():
               'RestrictSUIDSGID':'yes','LockPersonality':'yes','CapabilityBoundingSet':'','UMask':'0077',
               'LimitNOFILE':'256','TasksMax':'64','MemoryMax':'2147483648'}
     try:
-        result=subprocess.run(['systemctl','show','lisa-sip-lab.service',*['--property='+p for p in (*expected,'ActiveState','LoadCredential','ExecStart','RestrictAddressFamilies','Restart')]],capture_output=True,text=True,timeout=10)
+        result=subprocess.run(['systemctl','show','lisa-sip-lab.service',*['--property='+p for p in (*expected,'ActiveState','LoadCredential','ExecStart','RestrictAddressFamilies','Restart','FragmentPath','DropInPaths','NeedDaemonReload')]],capture_output=True,text=True,timeout=10)
         values=dict(line.split('=',1) for line in result.stdout.splitlines() if '=' in line)
         if result.returncode:problems.append({'reason':'private_unit_unreadable'})
         for key,value in expected.items():
             evidence[key]=values.get(key)==value
             if not evidence[key]:problems.append({'reason':'private_unit_restriction_mismatch','property':key})
         for key,needles in {'ExecStart':['scripts/sip_lab_service.py','--allow-local-return'],
-                             'LoadCredential':['deepgram:/etc/lisa-sip-lab/deepgram','ami:/etc/lisa-sip-lab/ami'],
                              'RestrictAddressFamilies':['AF_UNIX','AF_INET']}.items():
             if not all(n in values.get(key,'') for n in needles):problems.append({'reason':'private_unit_contract_mismatch','property':key})
+        valid,source=credential_declarations(values)
+        evidence['LoadCredential']=valid
+        evidence['credential_declaration_source']=source
+        if not valid:problems.append({'reason':'private_unit_contract_mismatch','property':'LoadCredential'})
         if values.get('ActiveState') not in {'inactive','failed'}:problems.append({'reason':'private_gateway_must_be_stopped'})
         if values.get('Restart')!='no':problems.append({'reason':'private_gateway_restart_policy'})
     except (OSError,subprocess.TimeoutExpired):problems.append({'reason':'systemd_inspection_unavailable'})
