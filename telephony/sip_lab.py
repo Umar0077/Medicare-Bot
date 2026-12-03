@@ -1,0 +1,333 @@
+"""Runnable loopback SIP-lab composition. No VICIdial HTTP or production writer.
+
+Private Asterisk AGI calls this same-UID UNIX interface. Only a pre-enrolled
+fictional participant and a single-use ticket can create AudioSocket admission.
+The sole return route is the generated private SIP/LAB_RETURN/25003 Dial leg.
+"""
+import asyncio
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import socket
+import struct
+import time
+from dataclasses import replace
+from uuid import UUID
+
+from .ami import AMIParser
+from .audiosocket import Frame, encode
+from .internal_gateway import PersistentGateway, provider_services
+from .internal_integration import InternalIntegration, LabSuppression
+from .call_control import SimulatedCallControl
+from .models import CallIdentity, Handoff
+
+
+def alias(value):
+    if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9_.-]{1,128}', value):
+        raise ValueError('invalid_private_channel_identity')
+    return 'SIM_'+hashlib.sha256(value.encode()).hexdigest()[:32]
+
+
+class SIPLab:
+    def __init__(self, state_dir, factory, *, port=9025, return_enabled=False):
+        if port in {8380, 9021, 9022, 9023, 9024}:
+            raise ValueError('existing_service_port_protected')
+        self.state = Path(state_dir)
+        self.state.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.store = LabSuppression(self.state/'suppression.sqlite')
+        self.hold = self.state/'reconciliation-required'
+        self.factory = factory
+        self.gateway = PersistentGateway(self._services, port=port, max_sessions=2)
+        self.gateway.config = replace(self.gateway.config, handoff_timeout=30)
+        self.integration = InternalIntegration(self.gateway, self.store, available_agents={'SIM_RA_A', 'SIM_RA_B'})
+        self.enrollments, self.calls, self.channel_map = {}, {}, {}
+        self.return_enabled = return_enabled
+        self.observer_ready = False
+        self.server = None
+        self.clients = set()
+        self.reports = []
+
+    def _services(self, transport):
+        self.integration.attach(transport)
+        # Local intent acknowledgment only: do not validate a SIP return against
+        # guessed VICIdial HTTP stage/status/value fields.
+        local_intents = SimulatedCallControl()
+        transport.lifecycle.control = local_intents
+        original_close = transport.close
+        async def close_media():
+            if transport.closed:
+                return
+            try:
+                await transport.playout.close()
+                transport.writer.write(encode(Frame(0, b'')))
+                await asyncio.wait_for(transport.writer.drain(), 1)
+            except (ConnectionError, OSError, TimeoutError):
+                if transport.lifecycle.record.termination not in {'caller_hangup','transport_eof'}:
+                    await transport.lifecycle.technical_failure('media_end_failed')
+            finally:
+                await original_close()
+                await local_intents.close()
+        # Asterisk 18.10's application does not return normally on AudioSocket
+        # termination. Send the real protocol end frame; private TryExec then
+        # returns to an independent consent gate, never directly to Dial.
+        transport.close = close_media
+        return self.factory(transport)
+
+    def enroll(self, participant, agent, mode='user_first'):
+        from .models import synthetic_id
+        synthetic_id(participant)
+        self.expire()
+        if self.hold.exists() or len(self.enrollments)+len(self.calls) >= 2:
+            raise ValueError('lab_held_or_capacity')
+        if agent not in self.integration.agents or mode not in {'bot_first', 'user_first'}:
+            raise ValueError('invalid_enrollment')
+        if self.store.blocked(participant):
+            raise ValueError('participant_suppressed')
+        if any(x['agent']==agent for x in self.enrollments.values()):
+            raise ValueError('agent_reserved')
+        token = secrets.token_hex(32)
+        self.enrollments[token] = dict(participant=participant, agent=agent, mode=mode, expires=time.monotonic()+60)
+        return {'ticket': token, 'expires_in_seconds': 60}
+
+    def claim(self, ticket, uniqueid):
+        self.expire()
+        if self.hold.exists():
+            raise ValueError('reconciliation_required')
+        channel = alias(uniqueid)
+        if channel in self.channel_map:
+            raise ValueError('channel_already_owned')
+        enrollment = self.enrollments.pop(ticket, None)
+        if enrollment is None:
+            raise ValueError('unknown_expired_or_used_ticket')
+        identity = CallIdentity(agent=enrollment['agent'], channel=channel, native_call=channel, linked=channel)
+        media = self.integration.admit(identity, enrollment['participant'], mode=enrollment['mode'])
+        handle = secrets.token_hex(32)
+        self.calls[handle] = {'identity': identity, 'caller': channel, 'closer': None, 'answered': set(),
+            'bridges': {}, 'attempt': None, 'issued': False, 'dial_channel': None, 'expires': time.monotonic()+240}
+        self.channel_map[channel] = handle
+        # Persist a restart barrier before returning a credential. Removed only
+        # after all independently observed caller terminations and media cleanup.
+        self.hold.write_text('Unresolved isolated call ownership; reconcile before restart admission.\n')
+        return {'handle': handle, 'media_uuid': media['uuid']}
+
+    async def route(self, handle, uniqueid):
+        row = self.calls[handle]
+        if alias(uniqueid) != row['caller']:
+            raise ValueError('route_owner_mismatch')
+        lease = self.integration.leases[row['identity'].internal_id]
+        lifecycle = lease.lifecycle
+        if lifecycle is None:
+            return {'route': 'DENY'}
+        r = lifecycle.record
+        if (not self.return_enabled or not self.observer_ready or lease.gap or row['issued'] or
+                not r.consent or r.withdrawn or r.dnc or r.technical_failure or
+                r.conversation_outcome != 'TRANSFER_READY' or r.handoff != Handoff.PENDING or
+                lifecycle.pending_since is None or time.monotonic()-lifecycle.pending_since > 30 or
+                row['caller'] not in row['answered']):
+            return {'route': 'DENY'}
+        row['attempt'], row['issued'] = r.attempt_id, True
+        return {'route': '25003'}  # A routing permit, never a connected-call result.
+
+    async def event(self, message):
+        """Asterisk 18 private AMI event subset; no synthetic EventID requirement."""
+        def one(name, default=None):
+            values = message.get(name)
+            if values is None:
+                return default
+            if len(values) != 1:
+                raise ValueError('ambiguous_ami_field')
+            return values[0]
+        name, uid = one('Event'), one('Uniqueid')
+        if not uid:
+            return
+        channel = alias(uid)
+        handle = self.channel_map.get(channel)
+        if handle is None:
+            return
+        row = self.calls[handle]
+        lease = self.integration.leases[row['identity'].internal_id]
+        if name == 'DialBegin' and channel == row['caller']:
+            destination = one('DestChannel', '')
+            if not row['issued'] or not destination.startswith('SIP/LAB_RETURN-') or row['closer']:
+                await self.gap()
+                return
+            closer = alias(one('DestUniqueid'))
+            if closer in self.channel_map:
+                await self.gap()
+                return
+            row['closer'], row['dial_channel'] = closer, destination
+            self.channel_map[closer] = handle
+        elif name == 'Newstate' and one('ChannelStateDesc') == 'Up':
+            row['answered'].add(channel)
+        elif name == 'DialEnd' and channel == row['caller'] and row['closer']:
+            if alias(one('DestUniqueid')) != row['closer']:
+                await self.gap()
+                return
+            if one('DialStatus') == 'ANSWER':
+                row['answered'].add(row['closer'])
+        elif name == 'BridgeEnter':
+            row['bridges'][channel] = alias(one('BridgeUniqueid'))
+        elif name == 'BridgeLeave':
+            row['bridges'].pop(channel, None)
+            lease.bridges.clear()
+        elif name == 'Hangup':
+            row['answered'].discard(channel)
+            row['bridges'].pop(channel, None)
+            if lease.lifecycle:
+                await self.integration.observe(row['identity'].internal_id, sequence=lease.sequence+1,
+                    kind='hangup', leg=row['caller'] if channel==row['caller'] else 'SIM_CLOSER_LEG')
+            if channel == row['caller'] and lease.transport is None:
+                lease.terminal = True
+            return
+        # Reconstruct current membership, not historical boolean flags. One
+        # private Dial leg is allowed; no masquerade/conference guessing.
+        if not lease.lifecycle or not row['attempt'] or lease.terminal:
+            return
+        for actual, normalized in ((row['caller'], row['caller']), (row['closer'], 'SIM_CLOSER_LEG')):
+            if actual in row['answered'] and normalized not in lease.answered:
+                await self.integration.observe(row['identity'].internal_id, sequence=lease.sequence+1,
+                    kind='answer', leg=normalized, attempt_id=row['attempt'])
+            if actual in row['bridges'] and lease.bridges.get(normalized) != row['bridges'][actual]:
+                await self.integration.observe(row['identity'].internal_id, sequence=lease.sequence+1,
+                    kind='join', leg=normalized, bridge=row['bridges'][actual], attempt_id=row['attempt'])
+
+    async def gap(self):
+        self.observer_ready = False
+        for row in self.calls.values():
+            lease = self.integration.leases[row['identity'].internal_id]
+            lease.gap = True
+            if lease.lifecycle:
+                lease.lifecycle.observation_gap = True
+        if self.calls:
+            self.hold.write_text('AMI gap: independent caller ownership reconciliation required.\n')
+
+    def expire(self):
+        now = time.monotonic()
+        for token, row in list(self.enrollments.items()):
+            if row['expires'] <= now:
+                self.enrollments.pop(token)
+        for handle, row in list(self.calls.items()):
+            lease = self.integration.leases[row['identity'].internal_id]
+            media_done = lease.transport is None or (lease.transport.closed and lease.identity.media_id not in self.gateway.active)
+            if media_done and (lease.terminal or row['expires'] <= now):
+                summary = self.integration.summary(lease.identity.internal_id)
+                summary['caller_alias'] = row['caller']
+                summary['mode'] = 'isolated_sip_lab'
+                summary['handoff_evidence_scope'] = 'private_bot_pbx_bridge_only'
+                summary['evidence'] = 'private_asterisk_ami' if self.observer_ready else 'observer_unavailable'
+                self.reports = (self.reports+[summary])[-16:]
+                quarantine = not lease.terminal or lease.gap or lease.suppression_error
+                self.integration.release(lease.identity.internal_id, quarantine=quarantine)
+                for channel in (row['caller'], row['closer']):
+                    self.channel_map.pop(channel, None)
+                self.calls.pop(handle)
+                if not self.calls and not quarantine and not self.integration.quarantined_agents:
+                    self.hold.unlink(missing_ok=True)
+
+    async def dispatch(self, request):
+        op = request.get('op')
+        if op == 'health' and set(request)=={'op'}:
+            self.expire()
+            return {**self.gateway.health(), 'integration': 'isolated_sip_only', 'ami_ready': self.observer_ready,
+                'call_control': 'local_sip_intents_no_remote_writer',
+                'reconciliation_required': self.hold.exists(), 'calls': len(self.calls), 'reports': self.reports,
+                'http_required_for_reception': False, 'production_control_enabled': False}
+        if op == 'enroll' and set(request)=={'op','participant','agent','mode'}:
+            return self.enroll(request['participant'], request['agent'], request['mode'])
+        if op == 'claim' and set(request)=={'op','ticket','uniqueid'}:
+            return self.claim(request['ticket'], request['uniqueid'])
+        if op == 'route' and set(request)=={'op','handle','uniqueid'}:
+            return await self.route(request['handle'], request['uniqueid'])
+        raise ValueError('unsupported_private_operation')
+
+    async def client(self, reader, writer):
+        try:
+            _, uid, _ = struct.unpack('3i', writer.get_extra_info('socket').getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+            if uid not in {0, os.getuid()}:
+                raise ValueError('unauthorized_local_process')
+            raw = await asyncio.wait_for(reader.readline(), 3)
+            if len(raw)>2048:
+                raise ValueError('request_bound')
+            reply = await self.dispatch(json.loads(raw))
+        except Exception:
+            reply = {'error': 'private_request_rejected'}
+        try:
+            writer.write(json.dumps(reply).encode()+b'\n')
+            await asyncio.wait_for(writer.drain(), 2)
+        finally:
+            writer.close()
+            try:
+                await asyncio.wait_for(writer.wait_closed(), 1)
+            except (OSError, TimeoutError):
+                pass
+
+    def accept(self, reader, writer):
+        if len(self.clients)>=4:
+            writer.close()
+            return
+        task = asyncio.create_task(self.client(reader, writer))
+        self.clients.add(task)
+        task.add_done_callback(self.clients.discard)
+
+    async def start(self, control_path):
+        self.control_path = Path(control_path)
+        if self.control_path.exists() or self.control_path.is_symlink():
+            raise ValueError('control_path_exists')
+        await self.gateway.start()
+        self.server = await asyncio.start_unix_server(self.accept, str(self.control_path), limit=4096)
+        self.control_path.chmod(0o600)
+
+    async def close(self):
+        if self.server:
+            self.server.close()
+            await self.server.wait_closed()
+        for task in list(self.clients):
+            task.cancel()
+        await asyncio.gather(*self.clients, return_exceptions=True)
+        await self.gateway.close()
+        self.store.close()
+        if hasattr(self, 'control_path'):
+            self.control_path.unlink(missing_ok=True)
+
+
+async def observe_private_ami(lab, port, password):
+    """Read-only AMI login on loopback; no action capable of changing a call."""
+    if not 1024 <= port <= 65535 or port in {5038, 8380, 9021, 9022, 9023, 9024, 9025}:
+        raise ValueError('private_ami_port_required')
+    if not re.fullmatch(r'[A-Za-z0-9]{32,128}', password):
+        raise ValueError('private_ami_secret_format')
+    writer = None
+    try:
+        reader, writer = await asyncio.wait_for(asyncio.open_connection('127.0.0.1', port), 3)
+        writer.write(('Action: Login\r\nActionID: lisa-readonly\r\nUsername: lisa-observer\r\nSecret: '+password+'\r\nEvents: on\r\n\r\n').encode())
+        await writer.drain()
+        parser = AMIParser()
+        async with asyncio.timeout(5):
+            while not lab.observer_ready:
+                data = await reader.read(8192)
+                if not data:
+                    raise EOFError()
+                for message in parser.feed(data):
+                    if message.get('ActionID')==['lisa-readonly']:
+                        if message.get('Response')!=['Success']:
+                            raise ValueError('private_ami_login_rejected')
+                        lab.observer_ready = True
+        while True:
+            try:
+                data = await asyncio.wait_for(reader.read(8192), 20)
+            except TimeoutError:
+                writer.write(b'Action: Ping\r\nActionID: lisa-health\r\n\r\n')
+                await writer.drain()
+                data = await asyncio.wait_for(reader.read(8192), 5)
+            if not data:
+                raise EOFError()
+            for message in parser.feed(data):
+                await lab.event(message)
+    finally:
+        await lab.gap()
+        if writer:
+            writer.close()
+            await writer.wait_closed()

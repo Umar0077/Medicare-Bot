@@ -1,0 +1,40 @@
+[Unit]
+Description=Lisa isolated loopback SIP integration laboratory
+After=network.target
+StartLimitIntervalSec=120
+StartLimitBurst=2
+
+[Service]
+Type=simple
+User=lisa-sip-lab
+Group=lisa-sip-lab
+WorkingDirectory=/opt/medicare-lab/voicebot
+Environment=LISA_ISOLATED_SIP_LAB=yes PYTHONDONTWRITEBYTECODE=1
+LoadCredential=deepgram:/etc/lisa-sip-lab/deepgram
+LoadCredential=ami:/etc/lisa-sip-lab/ami
+ExecStart=/opt/medicare-lab/voicebot/.venv/bin/python scripts/sip_lab_service.py --allow-local-return
+RuntimeDirectory=lisa-sip-lab
+RuntimeDirectoryMode=0700
+StateDirectory=lisa-sip-lab
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+LockPersonality=yes
+LimitNOFILE=256
+TasksMax=64
+MemoryMax=2G
+CPUQuota=200%
+Restart=no
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

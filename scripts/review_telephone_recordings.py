@@ -51,6 +51,9 @@ def main():
         masks = {}
         for name in ('incoming', 'outgoing', 'closer'):
             path = folder/(name+'.wav')
+            if name == 'closer' and not path.exists():
+                scenario['directions'][name] = {'available': False, 'reason': 'No separate closer recording supplied'}
+                continue
             samples, mask, measurements = pcm(path)
             masks[name] = mask
             if name == 'closer':

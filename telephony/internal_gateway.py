@@ -269,40 +269,50 @@ class PersistentGateway:
             else:
                 self.rejected += 1
         finally:
-            async def stop_children():
-                for task in children:
-                    if not task.done() and not task.cancelling():
-                        task.cancel()
-                await asyncio.gather(*children, return_exceptions=True)
-            if transport:
-                resources = {'tasks': stop_children, 'media': transport.close, 'playout': transport.playout.close,
-                    'decoder': transport.decoder.close, 'input_resampler': transport.input_resampler.close,
-                    'output_resampler': transport.output_resampler.close, 'input_framer': transport.input_framer.close,
-                    'output_framer': transport.output_framer.close, 'control': control.close}
-                if services:
-                    resources['tts'] = services.tts_manager.close
-                resources.update({f'stt_{i}': client.close for i, client in enumerate(clients)})
-                cleanup = await cleanup_resources(record, resources, self.config.cleanup_timeout)
-                if any(value != 'completed' for value in cleanup.values()):
-                    failure = failure or 'CleanupFailure'
-                if transport.reported_error or (record.technical_failure and record.termination != 'transport_eof'):
-                    failure = failure or 'SessionReportedError'
-            writer.close()
+            handler_task = asyncio.current_task()
+            async def finalize_session():
+                nonlocal failure
+                async def stop_children():
+                    for task in children:
+                        if not task.done() and not task.cancelling():
+                            task.cancel()
+                    await asyncio.gather(*children, return_exceptions=True)
+                if transport:
+                    resources = {'tasks': stop_children, 'media': transport.close, 'playout': transport.playout.close,
+                        'decoder': transport.decoder.close, 'input_resampler': transport.input_resampler.close,
+                        'output_resampler': transport.output_resampler.close, 'input_framer': transport.input_framer.close,
+                        'output_framer': transport.output_framer.close, 'control': control.close}
+                    if services:
+                        resources['tts'] = services.tts_manager.close
+                    resources.update({f'stt_{i}': client.close for i, client in enumerate(clients)})
+                    cleanup = await cleanup_resources(record, resources, self.config.cleanup_timeout)
+                    if any(value != 'completed' for value in cleanup.values()):
+                        failure = failure or 'CleanupFailure'
+                    if transport.reported_error or (record.technical_failure and record.termination != 'transport_eof'):
+                        failure = failure or 'SessionReportedError'
+                writer.close()
+                try:
+                    await asyncio.wait_for(writer.wait_closed(), 1)
+                except (OSError, TimeoutError):
+                    pass
+                if identity and owner:
+                    self.registry.release(identity.internal_id, owner)
+                if journal:
+                    await journal.close()
+                if failure:
+                    self.errors += 1
+                    self.last_error = failure
+                # A rejected replay must not release the original session's ownership.
+                if uid and self.active.get(uid) is handler_task:
+                    self.active.pop(uid, None)
+                    self.bindings.pop(uid, None)
+            cleanup_task = asyncio.create_task(finalize_session())
             try:
-                await asyncio.wait_for(writer.wait_closed(), 1)
-            except (OSError, TimeoutError):
-                pass
-            if identity and owner:
-                self.registry.release(identity.internal_id, owner)
-            if journal:
-                await journal.close()
-            if failure:
-                self.errors += 1
-                self.last_error = failure
-            # A rejected replay must not release the original session's ownership.
-            if uid and self.active.get(uid) is asyncio.current_task():
-                self.active.pop(uid, None)
-                self.bindings.pop(uid, None)
+                await asyncio.shield(cleanup_task)
+            except asyncio.CancelledError:
+                # Shutdown can arrive after media already entered cleanup.
+                # Finish independent releases before allowing the handler to exit.
+                await cleanup_task
 
     async def close(self):
         self.stopping = True
