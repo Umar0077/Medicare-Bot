@@ -248,6 +248,9 @@ def diagnostic_summary(path):
         if not found and severity == 'diagnostic':
             continue
         warnings.append({'severity': severity, 'categories': found,
+                         'media_failure_kind': ('channel_write_failed' if 'failed to forward frame to channel' in line else
+                             'socket_receive_failed' if 'failed to receive frame from audiosocket' in line else
+                             'socket_send_failed' if 'failed to forward channel frame' in line else None),
                          'required_modules': [m+'.so' for m in MODULES if m+'.so' in line],
                          'config_files': [name for name in configs if name in line],
                          'source_files': [name for name in sources if name in line]})

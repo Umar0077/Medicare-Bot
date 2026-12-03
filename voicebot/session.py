@@ -96,6 +96,8 @@ class ConversationSession:
         introduction_epoch = -1
         introduction_task = None
         introduction_in_progress = False
+        caller_only_audio = bool(getattr(transport, 'caller_only_audio', False))
+        priority_stop_pending = False
 
         utterance_queue: asyncio.Queue[Optional[tuple[str, bool, float, int, str]]] = asyncio.Queue(maxsize=32)
         audio_queue: asyncio.Queue[tuple[Optional[bytes], float, Optional[float]]] = asyncio.Queue(maxsize=campaign.stt.max_audio_queue_chunks)
@@ -593,6 +595,9 @@ class ConversationSession:
                     except asyncio.TimeoutError:
                         trace.mark("playback_ack_timeout", ctx.turn_id, gen_id)
                         await send_json({"type": "ctrl", "action": "stop_playback", "generation_id": gen_id})
+                        if caller_only_audio:
+                            await send_json({"type":"error", "message":"Telephone playback completion not confirmed"})
+                            return False
                 return True
             except asyncio.CancelledError:
                 was_cancelled = True
@@ -617,7 +622,7 @@ class ConversationSession:
                 if had_played:
                     echo_guard_until = time.monotonic() + echo_tail_ms / 1000
                     stt_session.reset()
-                    if dg_client:
+                    if dg_client and not (caller_only_audio and (was_cancelled or speech_activity_active)):
                         dg_client.reset_turn_buffers()
                 if not was_cancelled and had_dispatched:
                     ctx.turn_phase = TurnPhase.WAITING_FOR_USER
@@ -861,7 +866,7 @@ class ConversationSession:
             last_stt_latency_ms = res.latency_ms
             metrics.record_stt(res.latency_ms)
 
-            if interaction_mode == "full_duplex" and is_bot_speaking and active_audio_dispatched:
+            if interaction_mode == "full_duplex" and (is_bot_speaking or caller_only_audio) and active_audio_dispatched:
                 text_candidate = (res.partial or res.text or "").strip()
                 if len(text_candidate) >= campaign.stt.barge_in_min_chars:
                     await cancel_bot_speech("voice_barge_in")
@@ -1165,6 +1170,7 @@ class ConversationSession:
             await send_json({"type": "ctrl", "action": "listening"})
 
         async def receiver() -> None:
+            nonlocal priority_stop_pending, introduction_epoch
             nonlocal initiation_mode, startup_ready_epoch, microphone_ready_epoch, introduction_in_progress
             nonlocal review_speech, review_text, review_revision
             nonlocal silence_timer_task, continuation_timer_task, speech_rate, stt_session
@@ -1379,6 +1385,7 @@ class ConversationSession:
                                         while not microphone_queue.empty():
                                             microphone_queue.get_nowait()
                                         session_epoch += 1
+                                        priority_stop_pending = False
                                         startup_ready_epoch=-1
                                         microphone_ready_epoch=-1
                                         if introduction_task and not introduction_task.done():
@@ -1466,10 +1473,27 @@ class ConversationSession:
                             pass
 
                         if raw.strip():
+                            stopping = is_immediate_stop_or_optout(raw)
+                            cancel_needed = is_bot_speaking or active_audio_dispatched or pending_response_generating or introduction_in_progress
+                            if stopping:
+                                priority_stop_pending = True
+                                if initiation_mode == "bot_first":
+                                    introduction_epoch = session_epoch  # Never relaunch after stop.
+                                if introduction_task and not introduction_task.done():
+                                    introduction_task.cancel()
+                                    await asyncio.gather(introduction_task, return_exceptions=True)
+                                introduction_in_progress = False
+                                for timer in (continuation_timer_task, silence_timer_task):
+                                    if timer and not timer.done(): timer.cancel()
+                                pending_utterance_text = ""
+                                pending_utterance_segs = 0
+                                while not utterance_queue.empty(): utterance_queue.get_nowait()
+                            elif priority_stop_pending:
+                                continue
                             if initiation_mode=="bot_first" and introduction_epoch!=session_epoch and not is_immediate_stop_or_optout(raw):
                                 await send_json({"type":"error","message":"The microphone and playback are still preparing for Lisa's introduction."})
                                 continue
-                            if is_bot_speaking or active_audio_dispatched or pending_response_generating:
+                            if cancel_needed:
                                 await cancel_bot_speech("text_barge_in")
                             await utterance_queue.put((raw.strip(), False, time.perf_counter(), 1, "text_input"))
                         continue
@@ -1628,6 +1652,7 @@ class ConversationSession:
                 await utterance_queue.put(None)
 
         async def microphone_worker():
+            nonlocal introduction_epoch, introduction_in_progress
             nonlocal microphone_ready_epoch
             nonlocal smart_final_wait_until, smart_last_gate_end
             nonlocal smart_snapshot, last_input_voice_mono, speech_activity_active, last_error
@@ -1663,7 +1688,7 @@ class ConversationSession:
                         seen_calibration_epoch = mic_calibration_epoch
                     microphone.settings = smart_settings
                     echo_block = interaction_mode == "turn_taking" and (is_bot_speaking or time.monotonic() < echo_guard_until)
-                    startup_block = initiation_mode=="bot_first" and (introduction_epoch!=session_epoch or (introduction_in_progress and (interaction_mode=="turn_taking" or not active_audio_dispatched)))
+                    startup_block = not caller_only_audio and initiation_mode=="bot_first" and (introduction_epoch!=session_epoch or (introduction_in_progress and (interaction_mode=="turn_taking" or not active_audio_dispatched)))
                     actions = await asyncio.to_thread(microphone.process, chunk, received, browser_ms,
                         blocked=mic_muted or echo_block or startup_block, ptt_pressed=frame_ptt, playback=is_bot_speaking)
                     if queued_epoch != mic_reset_epoch:
@@ -1691,7 +1716,14 @@ class ConversationSession:
                     for action in actions:
                         if action.kind == "start":
                             trace.mark("neural_speech_onset", ctx.turn_id, ctx.generation_id, utterance_id=action.utterance_id, gate_epoch=action.epoch)
-                            if is_bot_speaking and interaction_mode == "full_duplex":
+                            interrupt_intro = caller_only_audio and introduction_in_progress
+                            if caller_only_audio and not priority_stop_pending:
+                                introduction_epoch = session_epoch
+                                if introduction_task and not introduction_task.done():
+                                    introduction_task.cancel()
+                                    await asyncio.gather(introduction_task, return_exceptions=True)
+                                    introduction_in_progress = False
+                            if not priority_stop_pending and (is_bot_speaking or interrupt_intro or (caller_only_audio and active_audio_dispatched)) and interaction_mode == "full_duplex":
                                 await cancel_bot_speech("neural_full_duplex_speech")
                         elif action.kind in {"audio", "end"}:
                             packet = (action.pcm if action.kind == "audio" else None, action.received_mono, action.browser_end_ms)
@@ -1751,6 +1783,8 @@ class ConversationSession:
                 if item is None:
                     break
                 utterance, from_voice, t_eos, seg_count, comp_reason = item
+                if priority_stop_pending and not is_immediate_stop_or_optout(utterance):
+                    continue
                 ctx.silence_count = 0
 
                 if diagnostics_mode:
@@ -1799,6 +1833,8 @@ class ConversationSession:
                 if turn is None or (from_voice and pending_response_cancel_event.is_set()):
                     rollback_pending(ctx_snap)
                     pending_response_generating = False
+                    if priority_stop_pending:
+                        continue  # A cancelled prior turn must not overtake the queued stop.
                     pending_response_cancel_event.clear()
                     merged = merge_transcript_segments(in_flight_utterance, pending_utterance_text)
                     pending_utterance_text = ""
@@ -1843,6 +1879,8 @@ class ConversationSession:
 
                 if from_voice and not spoke and pending_response_cancel_event.is_set():
                     rollback_pending(ctx_snap)
+                    if priority_stop_pending:
+                        continue
                     pending_response_cancel_event.clear()
                     merged = merge_transcript_segments(in_flight_utterance, pending_utterance_text)
                     pending_utterance_text = ""
@@ -1862,6 +1900,8 @@ class ConversationSession:
                     metrics.record_dnc()
 
                 if turn.signal in {"[TRANSFER]", "[DROP]"}:
+                    if caller_only_audio and not spoke:
+                        break  # No terminal delivery / handoff claim without completed playout.
                     await send_json(
                         {
                             "type": "meta",

@@ -76,6 +76,12 @@ nofork = yes
     (root/'logger.conf').write_text('[logfiles]\nconsole => warning,error,notice,verbose\n')
     (root/'manager.conf').write_text('[general]\nenabled=no\nwebenabled=no\n')
     (root/'http.conf').write_text('[general]\nenabled=no\n')
+    # Minimal private core configuration; never copy the production PBX files.
+    for filename in ('acl.conf', 'features.conf', 'udptl.conf'):
+        (root/filename).write_text('[general]\n')
+    for filename in ('cdr.conf', 'cel.conf'):
+        (root/filename).write_text('[general]\nenable=no\n')
+    (root/'indications.conf').write_text('[general]\ncountry=us\n[us]\ndescription=United States\ndial=350+440\nbusy=480+620/500,0/500\nring=440+480/2000,0/4000\n')
     (root/'extensions.conf').write_text(f'''[general]
 static=yes
 writeprotect=yes

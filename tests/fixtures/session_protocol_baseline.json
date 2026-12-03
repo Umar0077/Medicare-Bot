@@ -60,7 +60,7 @@
       {
         "type": "transcript",
         "speaker": "bot",
-        "text": "Understood. I'm adding your number to our do-not-call list right away, and you won't receive any further calls from us. Have a good day."
+        "text": "Understood. I will stop this conversation and won't transfer you; I can't confirm a permanent do-not-call update from this test system. Goodbye."
       },
       {
         "type": "ctrl",
@@ -472,7 +472,7 @@
       {
         "type": "transcript",
         "speaker": "bot",
-        "text": "Understood. I'm adding your number to our do-not-call list right away, and you won't receive any further calls from us. Have a good day."
+        "text": "Understood. I will stop this conversation and won't transfer you; I can't confirm a permanent do-not-call update from this test system. Goodbye."
       },
       {
         "type": "ctrl",

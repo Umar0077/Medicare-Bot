@@ -20,6 +20,8 @@ from voicebot.state_machine import ConversationEngine
 from voicebot.stt import create_deepgram_client
 from voicebot.tts import TTSManager
 from voicebot.turn_completion import is_immediate_stop_or_optout
+from voicebot.nlu import detect_global_intent
+from voicebot.models import CustomerIntent
 from .capacity import Capacity
 from .config import SimulationConfig
 from .journal import SyntheticJournal
@@ -44,6 +46,8 @@ def provider_services(key):
                         and is_immediate_stop_or_optout(result.text)):
                     await transport.submit_transcript(result.text, result.confidence)
                     return
+                if transport.lifecycle.record.withdrawn:
+                    return
                 await on_result(result)
             client = create_deepgram_client(api_key, config, observed, on_error)
             clients.append(client)
@@ -59,6 +63,14 @@ def provider_services(key):
 class InternalTransport(NativeLabTransport):
     """Retain a sanitized failure signal even if the bounded event deque rotates."""
     reported_error = False
+    caller_only_audio = True
+
+    async def submit_transcript(self, text, confidence=1., *, ambiguous=False, failed=False):
+        if self.lifecycle.record.withdrawn and not (detect_global_intent(text)==CustomerIntent.DO_NOT_CALL
+                and not self.lifecycle.record.dnc):
+            # Do not let repeated provider finals cancel the terminal acknowledgment.
+            return False
+        return await super().submit_transcript(text, confidence, ambiguous=ambiguous, failed=failed)
 
     async def send_event(self, payload):
         if payload.get('type') == 'error':

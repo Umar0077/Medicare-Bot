@@ -56,7 +56,8 @@ class SimulationTransport:
         await asyncio.wait_for(self.handshake.wait(),self.config.initialization_timeout)
         self.registry.connect(self.identity.media_id,self.owner)
         await self.lifecycle.prepare(); self.opened=True; self.playout.start()
-        await self._put(SessionInput('command',command={'type':'config','initiationMode':'bot_first' if self.bot_first else 'user_first','sampleRate':16000}))
+        await self._put(SessionInput('command',command={'type':'config','initiationMode':'bot_first' if self.bot_first else 'user_first','sampleRate':16000,
+            'interactionMode':'full_duplex' if getattr(self, 'caller_only_audio', False) else 'turn_taking'}))
         await self._put(SessionInput('command',command={'type':'smart_mic','enabled':True,'reset':True}))
         # Input/output paths are initialized. Core separately requires a working
         # microphone worker and STT. No browser microphone/playback event is forged.

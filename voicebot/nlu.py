@@ -41,6 +41,7 @@ def redact_sensitive_info(text: str) -> str:
 # ── Global Intent Detection ──────────────────────────────────────────────────
 
 _DNC_PATTERNS = [
+    r"\bremove\s+me\s+from\s+(?:your\s+|the\s+)?(?:calling\s+|call\s+|contact\s+)?list\b",
     r"\bdo\s+not\s+call\b",
     r"\bdon'?t\s+call\s+me\b",
     r"\btake\s+me\s+off\s+(your\s+)?list\b",
@@ -52,6 +53,8 @@ _DNC_PATTERNS = [
 ]
 
 _END_PATTERNS = [
+    r"\b(?:withdraw|revoke)\s+(?:my\s+)?consent\b",
+    r"\bi\s+(?:do\s+not|don'?t)\s+consent\b",
     r"\bhang\s+up\b",
     r"\bend\s+(the\s+)?(call|conversation|session)\b",
     r"\bgoodbye\b",
@@ -64,7 +67,7 @@ _END_PATTERNS = [
 
 _NOT_INTERESTED_PATTERNS = [
     r"\bnot\s+interested\b",
-    r"\bno\s+thank\s+you\b",
+    r"\bno[\s,.!]+thank\s+you\b",
     r"\bno\s+thanks\b",
     r"\bdon'?t\s+want\s+(it|this|any|anything)\b",
     r"\bi'?m\s+good,?\s+no\s+thanks\b",
@@ -144,6 +147,7 @@ _IDENTITY_PATTERNS = [
 ]
 
 _PURPOSE_PATTERNS = [
+    r"\bwhy\s+you\s+are\s+(calling|asking)\b",
     r"\bwhy\s+are\s+you\s+(calling|asking)\b",
     r"\bwhat\s+is\s+this\s+(about|regarding|for)\b",
     r"\bwhat\s+do\s+you\s+want\b",

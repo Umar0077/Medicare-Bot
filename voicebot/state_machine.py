@@ -85,7 +85,10 @@ class ConversationEngine:
         ctx.history.append({"role": "user", "content": safe_text})
 
         # 0. Prompt-injection guard (never allow customer speech to override rules)
-        if is_prompt_injection(raw_user_text):
+        intent = detect_global_intent(safe_text)
+        if is_prompt_injection(raw_user_text) and intent not in {
+            CustomerIntent.DO_NOT_CALL, CustomerIntent.END_CONVERSATION, CustomerIntent.NOT_INTERESTED
+        }:
             ctx.record_event("PROMPT_INJECTION_BLOCKED")
             reply = (
                 f"I'm {cfg.bot_name}, an automated assistant from {cfg.company_name}. "
@@ -135,8 +138,8 @@ class ConversationEngine:
             ctx.final_outcome = FinalOutcome.DO_NOT_CALL
             ctx.record_event("DNC_SUPPRESSION", "Caller requested Do Not Call")
             reply = (
-                "Understood. I'm adding your number to our do-not-call list right away, "
-                "and you won't receive any further calls from us. Have a good day."
+                "Understood. I will stop this conversation and won't transfer you; "
+                "I can't confirm a permanent do-not-call update from this test system. Goodbye."
             )
             return self._finish_turn(
                 ctx,
@@ -234,6 +237,7 @@ class ConversationEngine:
             if ctx.state == ConversationState.WAITING_FOR_USER:
                 ctx.state = ConversationState.WAITING_GREETING_RESPONSE
             ctx.purpose_disclosed = True
+            ctx.introduction_delivered = True
             resume_q = self._resume_question(ctx, cfg)
             reply = self._nlg.compose_purpose_reply(ctx, cfg, safe_text, resume_q)
             return self._finish_turn(ctx, reply, ctx.state, intent, used_llm=used_llm)
@@ -1048,7 +1052,7 @@ class ConversationEngine:
             ctx.final_outcome = FinalOutcome.DO_NOT_CALL
             return self._finish_turn(
                 ctx,
-                "Your number is on our do-not-call list, so we will not transfer. Have a good day.",
+                "I will stop this conversation and won't transfer you. Goodbye.",
                 ctx.state,
                 intent,
                 signal="[DROP]",
