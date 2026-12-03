@@ -108,6 +108,17 @@ class SIPLabTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await asyncio.wait_for(reader.readexactly(3),2),b'\x00\x00\x00')
         self.assertEqual(transport.completion_received,completed)
 
+    async def test_route_denial_evidence_does_not_promote_unverified_consent(self):
+        claim,transport,_=await self.call()
+        self.lab.observer_ready=True
+        await self.lab.event(event('Newstate','1700000000.1',ChannelStateDesc='Up'))
+        self.assertEqual(await self.lab.route(claim['handle'],'1700000000.1'),{'route':'DENY'})
+        decision=self.lab.calls[claim['handle']]['route_attempts'][-1]
+        self.assertFalse(decision['permitted'])
+        self.assertIn('no_explicit_consent',decision['reasons'])
+        self.assertIn('conversation_not_transfer_ready',decision['reasons'])
+        self.assertFalse(transport.lifecycle.record.consent)
+
     async def test_readonly_events_require_answer_and_shared_bridge_not_permit(self):
         claim,transport,_=await self.permit()
         self.assertNotEqual(transport.lifecycle.record.handoff,Handoff.VERIFIED)

@@ -76,14 +76,14 @@ class IndependentScenarioTests(unittest.TestCase):
         self.assertEqual(continuation_blockers(case,health,0),[])
 
 class RunnerCollectionTests(unittest.IsolatedAsyncioTestCase):
-    async def exercise(self,unresolved=False,unsafe_last=False):
+    async def exercise(self,unresolved=False,unsafe_last=False,handoff_failure=False):
         import asyncio,json,os,tempfile
         from pathlib import Path
         from types import SimpleNamespace
         from unittest.mock import patch,AsyncMock
         from scripts import synthetic_sip_acceptance as runner
         state={'index':-1,'finished':False,'enrolled':False}
-        scenarios=['refusal','optout']
+        scenarios=['handoff'] if handoff_failure else ['refusal','optout']
         _,health=IndependentScenarioTests().fixture();health['port']=9025
         def control(request,path=None):
             op=request['op']
@@ -96,20 +96,24 @@ class RunnerCollectionTests(unittest.IsolatedAsyncioTestCase):
                 state['enrolled']=True;return {'ticket':'a'*64}
             if op=='revoke_unused':return {'revoked':False}
             if op=='guard_status':
-                if not state['finished']:return {'ready':True,'completed':1,'listening':True,'finished':False}
+                if not state['finished']:return {'ready':True,'completed':1+state.get('spoken',0),'listening':True,'finished':False}
                 return {'finished':True,'report':{'media_closed':True,'caller_terminal_observed':not unresolved,
                     'handoff':'not_requested','observation_gap':False,'suppression_write_failed':False,
-                    'conversation_outcome':'NOT_INTERESTED' if state['index']==0 else 'DO_NOT_CALL',
+                    'conversation_outcome':None if handoff_failure else 'NOT_INTERESTED' if state['index']==0 else 'DO_NOT_CALL',
                     'suppression_persisted':state['index']==1}}
             raise AssertionError(op)
         class Endpoint:
             def __init__(self,role,*args,**kwargs):
                 self.role=role;self.failure=None;self.rx_packets=10;self.timeline=[];self.sip_evidence=[];self.rejection=None
                 self.connected=asyncio.Event();self.ended=asyncio.Event()
-                if role=='caller':state.update(index=state['index']+1,finished=False,enrolled=False)
+                self.ringing=asyncio.Event()
+                if role=='caller':state.update(index=state['index']+1,finished=False,enrolled=False,spoken=0)
             async def start(self):pass
             async def invite_call(self,ticket):pass
-            async def say(self,pcm):state['finished']=True;self.ended.set()
+            async def say(self,pcm):
+                state['spoken']+=1
+                state['finished']=not handoff_failure or state['spoken']==5
+                if state['finished']:self.ended.set()
             async def close(self):pass
             def mark(self,label):pass
             def save(self,path):pass
@@ -151,3 +155,13 @@ class RunnerCollectionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(code,1)
         self.assertEqual(report['status'],'FAIL')
         self.assertIn('gateway_or_observer_not_ready',report['stop_conditions'])
+
+    async def test_failed_handoff_retains_final_call_report_without_semantic_pass(self):
+        code,report=await self.exercise(handoff_failure=True)
+        self.assertEqual(code,1)
+        case=report['cases'][0]
+        self.assertEqual(case['failure'],'engine_transfer_not_ready')
+        self.assertEqual(case['call_evidence'],'retained_after_cleanup')
+        self.assertIsNone(case['call']['conversation_outcome'])
+        self.assertEqual(case['call']['handoff'],'not_requested')
+        self.assertEqual(case['status'],'FAIL')

@@ -179,6 +179,7 @@ class SyntheticEndpoint:
             method,uri,_=first.split(' ')
             if method=='OPTIONS': self.reply(msg,200,'OK'); return
             if method=='INVITE' and self.role=='closer':
+                self.evidence('closer_invite_received',authorization_present='authorization' in h)
                 key=(h['call-id'],h['cseq'],h['via'])
                 if key==self.last_invite_key and self.last_response:
                     self.sip.sendto(self.last_response,self.proxy); return
@@ -186,10 +187,12 @@ class SyntheticEndpoint:
                 valid=fields and fields.get('username')=='LAB_CLOSER' and fields.get('realm')=='LISA_PRIVATE_LAB' and fields.get('nonce')==self.nonce and fields.get('uri')==uri
                 valid=valid and secrets.compare_digest(fields.get('response',''),digest_response(fields['username'],self.secret,'INVITE',uri,fields))
                 if not valid:
+                    self.evidence('closer_authentication',accepted=False)
                     self.challenges+=1
                     if self.challenges>8: raise ValueError('auth_attempt_bound')
                     self.reply(msg,401,'Unauthorized',extra={'WWW-Authenticate':f'Digest realm="LISA_PRIVATE_LAB",nonce="{self.nonce}",algorithm=MD5,qop="auth"'})
                     return
+                self.evidence('closer_authentication',accepted=True)
                 if self.invite is not None: self.reply(msg,486,'Busy Here'); return
                 self.remote=media_address(body,self.allowed_rtp)
                 self.target=contact_target(h['contact'])

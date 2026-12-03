@@ -95,6 +95,10 @@ class EndpointTests(EndpointFixture):
         self.assertGreater(self.caller.rx_packets,0);self.assertGreater(self.closer.rx_packets,0)
         self.assertTrue(any(self.caller.received));self.assertTrue(any(self.closer.received))
         self.assertGreaterEqual(self.closer.challenges,1)
+        authentication=[row['accepted'] for row in self.closer.sip_evidence if row['event']=='closer_authentication']
+        self.assertEqual(authentication,[False,True])
+        self.assertNotIn(SECRET,str(self.closer.sip_evidence))
+        self.assertNotIn(self.closer.nonce,str(self.closer.sip_evidence))
         await self.caller.hangup();await asyncio.wait_for(self.closer.ended.wait(),2)
     async def test_retained_guard_stop_cancels_ringing_before_answer(self):
         self.closer.answer_delay=10

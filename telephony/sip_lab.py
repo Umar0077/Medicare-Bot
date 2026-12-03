@@ -118,7 +118,7 @@ class SIPLab:
         handle = secrets.token_hex(32)
         self.calls[handle] = {'identity': identity, 'caller': channel, 'closer': None, 'answered': set(),
             'bridges': {}, 'attempt': None, 'issued': False, 'dial_channel': None, 'expires': time.monotonic()+240}
-        self.calls[handle].update(guard_id=hashlib.sha256(ticket.encode()).hexdigest(),bot_text=[],guard_stopped=False,terminal_response=[])
+        self.calls[handle].update(guard_id=hashlib.sha256(ticket.encode()).hexdigest(),bot_text=[],guard_stopped=False,terminal_response=[],route_attempts=[])
         self.channel_map[channel] = handle
         # Persist a restart barrier before returning a credential. Removed only
         # after all independently observed caller terminations and media cleanup.
@@ -132,13 +132,19 @@ class SIPLab:
         lease = self.integration.leases[row['identity'].internal_id]
         lifecycle = lease.lifecycle
         if lifecycle is None:
+            row['route_attempts']=(row['route_attempts']+[{'permitted':False,'reasons':['session_not_attached']}])[-8:]
             return {'route': 'DENY'}
         r = lifecycle.record
-        if (not self.return_enabled or not self.observer_ready or lease.gap or row['issued'] or
-                not r.consent or r.withdrawn or r.dnc or r.technical_failure or
-                r.conversation_outcome != 'TRANSFER_READY' or r.handoff != Handoff.PENDING or
-                lifecycle.pending_since is None or time.monotonic()-lifecycle.pending_since > 30 or
-                row['caller'] not in row['answered']):
+        checks={'return_disabled':not self.return_enabled,'observer_not_ready':not self.observer_ready,
+                'observation_gap':lease.gap,'permit_already_issued':row['issued'],
+                'no_explicit_consent':not r.consent,'withdrawn':r.withdrawn,'dnc':r.dnc,
+                'technical_failure':r.technical_failure,'conversation_not_transfer_ready':r.conversation_outcome!='TRANSFER_READY',
+                'handoff_not_pending':r.handoff!=Handoff.PENDING,
+                'handoff_deadline_expired':lifecycle.pending_since is None or time.monotonic()-lifecycle.pending_since>30,
+                'caller_not_observed_answered':row['caller'] not in row['answered']}
+        reasons=[name for name,blocked in checks.items() if blocked]
+        row['route_attempts']=(row['route_attempts']+[{'permitted':not reasons,'reasons':reasons}])[-8:]
+        if reasons:
             return {'route': 'DENY'}
         row['attempt'], row['issued'] = r.attempt_id, True
         return {'route': '25003'}  # A routing permit, never a connected-call result.
@@ -231,6 +237,8 @@ class SIPLab:
                 summary['guard_stopped']=row['guard_stopped']
                 summary['bot_text']=row['bot_text']
                 summary['terminal_response']=row['terminal_response']
+                summary['route_attempts']=row['route_attempts']
+                summary['return_issued']=row['issued']
                 summary['suppression_persisted']=self.store.blocked(lease.participant)
                 summary['mode'] = 'isolated_sip_lab'
                 summary['handoff_evidence_scope'] = 'private_bot_pbx_bridge_only'
@@ -273,6 +281,8 @@ class SIPLab:
                     'completed':transport.completion_received if transport else 0,
                     'listening':bool(transport and transport.ended_generation is not None and transport.listening_generation==transport.ended_generation),
                     'return_issued':row['issued'],'bot_text':row['bot_text'],
+                    'terminal_response':row['terminal_response'],'route_attempts':row['route_attempts'],
+                    'conversation_outcome':lease.lifecycle.record.conversation_outcome if lease.lifecycle else None,
                     'handoff':lease.lifecycle.record.handoff.value if lease.lifecycle else 'not_requested'}
         if op == 'health' and set(request)=={'op'}:
             self.expire()

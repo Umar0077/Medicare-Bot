@@ -114,6 +114,39 @@ def continuation_blockers(case,health,errors_before):
     return sorted(set(blockers))
 
 
+async def retain_call_evidence(case,control,ticket):
+    """Use the original admission ticket, never guess the most recent call."""
+    if not ticket:return
+    try:
+        current=await control({'op':'guard_status','ticket':ticket})
+        if current.get('finished') and isinstance(current.get('report'),dict):
+            case['call']=current['report']
+            case['call_evidence']='retained_after_cleanup'
+        else:
+            case['last_call_status']=current
+            case['call_evidence']='not_terminal'
+    except Exception:
+        case['call_evidence']='unavailable_for_owned_ticket'
+
+
+async def wait_for_private_closer(ringing,poll):
+    try:
+        async with asyncio.timeout(10):
+            while not ringing.is_set():
+                current=await poll()
+                if current.get('finished'):
+                    call=current.get('report',{})
+                    if call.get('conversation_outcome')!='TRANSFER_READY':
+                        raise ValueError('engine_transfer_not_ready')
+                    attempts=call.get('route_attempts',[])
+                    if attempts and attempts[-1].get('permitted') is False:
+                        raise ValueError('private_return_route_denied')
+                    raise ValueError('caller_ended_before_closer_ringing')
+                await asyncio.sleep(.1)
+    except TimeoutError as exc:
+        raise ValueError('closer_ringing_deadline_expired') from exc
+
+
 async def execute(args):
     output=Path(args.output);output.mkdir(mode=0o700,parents=True,exist_ok=False)
     report={'status':'FAIL','scope':'private_loopback_SIP_only','vicidial_side_verified':False,'cases':[],'stage':'private_startup'}
@@ -154,7 +187,10 @@ async def execute(args):
                 await guard.start()
                 case['stage']='authenticated_sip_invite'
                 await caller.invite_call(ticket)
-                async def status():return await control({'op':'guard_status','ticket':ticket})
+                async def status():
+                    current=await control({'op':'guard_status','ticket':ticket})
+                    case['last_call_status']=current
+                    return current
                 async def wait(predicate,seconds=25):
                     async with asyncio.timeout(seconds):
                         while True:
@@ -176,7 +212,10 @@ async def execute(args):
                         (s.get('completed',0)>before and s.get('listening')))
                 if scenario in {'handoff','withdraw_ringing'}:
                     case['stage']='closer_ringing'
-                    await asyncio.wait_for(closer.ringing.wait(),10)
+                    async def poll_handoff():
+                        await control({'op':'health'})
+                        return await status()
+                    await wait_for_private_closer(closer.ringing,poll_handoff)
                     if scenario=='withdraw_ringing':
                         # Only speech travels to the guard; no scripted transcript injection.
                         await caller.say(audio['withdraw_ringing'])
@@ -234,6 +273,7 @@ async def execute(args):
                 case.update(caller_packets=caller.rx_packets,closer_packets=closer.rx_packets,
                             caller_timeline=caller.timeline,closer_timeline=closer.timeline,
                             caller_sip_evidence=caller.sip_evidence,caller_rejection=caller.rejection,
+                            closer_sip_evidence=closer.sip_evidence,
                             retained_guard_finals=guard.events if guard else [])
                 try:
                     async with asyncio.timeout(10):
@@ -244,6 +284,7 @@ async def execute(args):
                             await asyncio.sleep(.1)
                     if final_health['reconciliation_required']:raise ValueError('cleanup_hold')
                 except Exception:case['status']='FAIL_FINAL_RESOURCE_CLEANUP'
+                await retain_call_evidence(case,control,ticket)
             if case['status'].startswith('PRIVATE_PROTOCOL_PASS'):
                 # Persist protocol evidence before any remote transcription can fail.
                 (folder/'report.json').write_text(json.dumps(case,indent=2)+'\n')
