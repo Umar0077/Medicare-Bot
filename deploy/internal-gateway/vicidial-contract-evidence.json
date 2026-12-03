@@ -1,0 +1,27 @@
+{
+  "target": {
+    "asterisk": "18.10.0",
+    "vicidial_version": "2.14-934a",
+    "vicidial_build": "250103-0843",
+    "ingress": "79791",
+    "closer": "25003"
+  },
+  "production_control_enabled": false,
+  "deployed_contract_verified": false,
+  "collection": "Authorized administrator; read-only sanitized source and existing isolated lab evidence only",
+  "handler_source_hash": null,
+  "remote_agent_stage_support": null,
+  "status_vs_val_source_evidence": null,
+  "value_call_identity_definition": null,
+  "ownership_and_stale_call_rules": null,
+  "closer_context_and_owner": null,
+  "caller_only_media_topology": null,
+  "accepted_rejected_ambiguous_wire_samples": null,
+  "duplicate_timeout_reconciliation": null,
+  "bridge_and_answer_completion_evidence": null,
+  "withdrawal_race_and_termination_contract": null,
+  "disposition_authority_and_idempotency": null,
+  "durable_dnc_authority": null,
+  "provider_and_lab_authorizations": null,
+  "reviewer_and_review_time": null
+}

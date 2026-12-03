@@ -1,5 +1,9 @@
 # Lisa persistent internal telephone gateway
 
+For the confirmed running gateway at `dda5b6d`, use the
+[consolidated telephone acceptance runner and runbook](telephone-acceptance.md).
+It reuses this service without reinstalling or restarting it.
+
 For the systemd 249 `ExecStartPre` credential failure at `c20563c`, see
 [the targeted startup repair, verification and rollback](systemd-249-startup-fix.md).
 Credential/model validation runs inside `ExecStart`, before listener startup and
