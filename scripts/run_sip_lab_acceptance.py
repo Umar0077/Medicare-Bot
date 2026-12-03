@@ -9,6 +9,8 @@ import signal
 import subprocess
 import sys
 import urllib.request
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from telephony.sip_diagnostics import classify_private_log
 
 REPO=Path(__file__).resolve().parents[1]
 PROTECTED=('asterisk.service','medicare-voicebot-lab.service','medicare-telephone-gateway.service')
@@ -41,13 +43,7 @@ def log_categories(units):
         if not unit.startswith('lisa-sip-audit-'):continue
         log=run(['journalctl','--no-pager','-o','cat','-u',unit],20)
         if log.returncode:raise ValueError('private_journal_unavailable')
-        text=log.stdout
-        result[unit]={'undefined_symbol':len(re.findall('undefined symbol',text,re.I)),
-            'load_failure':len(re.findall(r'(?:unable|failed|error).*?load',text,re.I)),
-            'warnings':len(re.findall(r'\bWARNING\b',text)),
-            'errors':len(re.findall(r'\bERROR\b',text)),
-            'module_names':sorted(set(re.findall(r'\b((?:res|app|chan|codec|format|bridge|pbx)_[a-z0-9_]+)\.so\b',text))),
-            'raw_log_not_exported':True}
+        result[unit]=classify_private_log(log.stdout)
     return result
 
 
@@ -55,6 +51,9 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--root',required=True);p.add_argument('--execute',action='store_true')
     p.add_argument('--authorized-synthetic',action='store_true')
+    p.add_argument('--retest-existing',action='store_true',help='Validate existing private files without repairing them')
+    p.add_argument('--scenarios',nargs='+',choices=['greeting','refusal','optout','handoff','withdraw_ringing'],
+                   default=['greeting','refusal','optout','handoff','withdraw_ringing'])
     a=p.parse_args()
     if sys.platform!='linux' or os.geteuid()!=0:raise SystemExit('Administrator Linux execution required')
     import pwd
@@ -90,13 +89,15 @@ def main():
                 if path.is_symlink() or stat.st_uid!=0 or stat.st_mode&0o077 or not 0<stat.st_size<8192:raise ValueError()
                 if name=='ami' and path.read_bytes().strip()!=(root/'ami.secret').read_bytes().strip():raise ValueError()
             except Exception:report['blockers'].append({'reason':'private_credential_metadata_or_ami_mismatch','credential':name})
-        if not local('aggregate_preflight','sip_lab_preflight.py','--root',root,'--allow-module-repair','--output',folder/'preflight.json'):
+        repair_option=[] if a.retest_existing else ['--allow-module-repair']
+        if not local('aggregate_preflight','sip_lab_preflight.py','--root',root,*repair_option,'--output',folder/'preflight.json'):
             report['blockers'].append({'reason':'comprehensive_preflight_failed','report':'preflight.json'})
         if report['blockers']:return 1
         if not a.execute:
             report['status']='PASS_PREFLIGHT_ONLY';return 0
-        if not local('repair','repair_private_sip_modules.py','--root',root,'--apply','--output',folder/'repair.json'):return 1
-        if not local('strict_preflight','sip_lab_preflight.py','--root',root,'--output',folder/'preflight-after.json'):return 1
+        if not a.retest_existing:
+            if not local('repair','repair_private_sip_modules.py','--root',root,'--apply','--output',folder/'repair.json'):return 1
+            if not local('strict_preflight','sip_lab_preflight.py','--root',root,'--output',folder/'preflight-after.json'):return 1
         for role in ('bot','return'):
             unit='lisa-sip-audit-'+role+'-'+stamp
             # Unique transient units: never restart/redefine an existing service.
@@ -120,7 +121,8 @@ def main():
             '-p','UMask=0077','-p','NoNewPrivileges=yes','-p','ProtectSystem=strict',
             '-p','ReadWritePaths='+str(root),'-p','ProtectHome=yes','-p','PrivateTmp=yes',
             '-p','RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6','-p','MemoryMax=1G','-p','TasksMax=64',
-            python,REPO/'scripts/synthetic_sip_acceptance.py','--root',root,'--output',folder/'acceptance','--authorized-synthetic'],900):return 1
+            python,REPO/'scripts/synthetic_sip_acceptance.py','--root',root,'--output',folder/'acceptance','--authorized-synthetic',
+            '--scenarios',*a.scenarios],900):return 1
         report['status']='PASS_PRIVATE_LAB_ONLY'
         return 0
     except Exception as exc:

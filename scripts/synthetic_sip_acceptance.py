@@ -16,6 +16,7 @@ from telephony.caller_guard import CallerGuard
 from telephony.audio import SpeechDecoder,EncodedSpeech,PCMResampler
 from scripts.sip_lab_agi import rpc
 from scripts.check_sip_lab import check
+from telephony.sip_diagnostics import private_peer_evidence
 
 PHRASES={
  'greeting':'Hello Lisa. Can you tell me why you are calling?',
@@ -72,6 +73,7 @@ async def execute(args):
                     raise ValueError('private_gateway_not_idle_and_ready')
                 if health.get('ami_ready'):break
                 await asyncio.sleep(.1)
+        report['private_peer_evidence']=await private_peer_evidence(args.root)
         report['stage']='synthetic_speech_preparation'
         audio={name:await speech(text) for name,text in PHRASES.items()}
         secret=(Path(args.root)/'sip.secret').read_text().strip()
@@ -171,6 +173,7 @@ async def execute(args):
                 caller.save(folder/'caller');closer.save(folder/'closer')
                 case.update(caller_packets=caller.rx_packets,closer_packets=closer.rx_packets,
                             caller_timeline=caller.timeline,closer_timeline=closer.timeline,
+                            caller_sip_evidence=caller.sip_evidence,caller_rejection=caller.rejection,
                             retained_guard_finals=guard.events if guard else [])
                 try:
                     async with asyncio.timeout(10):

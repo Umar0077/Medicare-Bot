@@ -121,12 +121,20 @@ class SyntheticEndpoint:
         self.target=None
         self.pending_invite=None; self.invite_final=False; self.bye_acknowledged=False
         self.failure=None; self.hangup_lock=asyncio.Lock()
+        self.sip_evidence=[];self.rejection=None
+
+    def evidence(self,event,**fields):
+        # Call sites supply only fixed labels, booleans and numeric protocol fields.
+        # Never retain headers, identifiers, challenge values or digest responses.
+        self.sip_evidence=(self.sip_evidence+[{'event':event,
+            'seconds':round(time.monotonic()-self.started,3),**fields}])[-64:]
 
     def mark(self,event): self.timeline.append({'event':event,'seconds':round(time.monotonic()-self.started,3)})
 
     async def start(self):
         loop=asyncio.get_running_loop()
         self.sip,self.sip_protocol=await loop.create_datagram_endpoint(lambda:Receiver(self.on_sip),local_addr=('127.0.0.1',self.port))
+        self.evidence('sip_bound',expected_loopback_endpoint=self.sip.get_extra_info('sockname')==('127.0.0.1',self.port))
         try:
             self.rtp,self.rtp_protocol=await loop.create_datagram_endpoint(lambda:Receiver(self.on_rtp),local_addr=('127.0.0.1',self.rtp_port))
         except BaseException:
@@ -234,15 +242,24 @@ class SyntheticEndpoint:
         uri='sip:79791@127.0.0.1:15061'
         extra={'X-Lisa-Ticket':ticket}; branch='z9hG4bK'+secrets.token_hex(8)
         wire=self.request('INVITE',uri,body=sdp(self.rtp_port),extra=extra,branch=branch)
+        self.evidence('invite_sent',cseq=self.cseq,authorization=False,proxy_authorization=False)
         self.pending_invite=(uri,branch,self.cseq)
         async with asyncio.timeout(25):
             while not self.ended.is_set():
                 try: msg=await asyncio.wait_for(self.responses.get(),1)
                 except TimeoutError:
+                    self.evidence('invite_retransmitted',cseq=self.cseq,authorization='Authorization' in extra)
                     self.sip.sendto(wire,self.proxy); continue
                 first,h,body=msg
                 if h.get('cseq')!=f'{self.cseq} INVITE': continue
+                via_branch=re.search(r'(?:^|;)branch=([^;\s]+)',h.get('via',''))
+                if not via_branch or via_branch[1]!=branch:
+                    self.evidence('response_wrong_transaction',cseq=self.cseq)
+                    continue
                 code=int(first.split()[1])
+                self.evidence('invite_response',status=code,cseq=self.cseq,
+                    authorization_sent='Authorization' in extra,proxy_authorization_sent='Proxy-Authorization' in extra,
+                    server_identifies_asterisk=h.get('server','').lower().startswith('asterisk'))
                 if code<200:
                     if code>100:self.dialog={'from':h['from'],'to':h['to']}
                     continue
@@ -253,6 +270,10 @@ class SyntheticEndpoint:
                     self.challenges+=1
                     if self.challenges>2: raise ValueError('caller_auth_rejected')
                     fields=digest_fields(h['www-authenticate' if code==401 else 'proxy-authenticate'])
+                    self.evidence('digest_challenge',status=code,
+                        algorithm_md5=fields.get('algorithm','MD5').upper()=='MD5',
+                        realm_present=bool(fields.get('realm')),nonce_present=bool(fields.get('nonce')),
+                        qop_offered=bool(fields.get('qop')),stale=fields.get('stale','').lower()=='true')
                     if fields.get('qop'):
                         if 'auth' not in fields['qop'].split(','): raise ValueError('unsupported_digest_qop')
                         fields.update(qop='auth',nc='00000001',cnonce=secrets.token_hex(8))
@@ -261,9 +282,15 @@ class SyntheticEndpoint:
                     extra['Authorization' if code==401 else 'Proxy-Authorization']=authorization(fields)
                     self.cseq+=1; self.dialog=None; branch='z9hG4bK'+secrets.token_hex(8)
                     wire=self.request('INVITE',uri,body=sdp(self.rtp_port),extra=extra,branch=branch)
+                    self.evidence('invite_sent',cseq=self.cseq,authorization='Authorization' in extra,
+                        proxy_authorization='Proxy-Authorization' in extra,digest_mode='md5_qop_auth' if fields.get('qop') else 'md5_legacy')
                     self.pending_invite=(uri,branch,self.cseq);self.invite_final=False
                     continue
-                if code!=200: raise ValueError('caller_invite_rejected_'+str(code))
+                if code!=200:
+                    self.rejection={'status':code,'phase':'after_digest_retry' if self.challenges else 'before_digest_challenge',
+                        'challenge_count':self.challenges,'received_from':'private_return_pbx_15061',
+                        'originating_hop':'unverified','cause':'not_established_by_status_code'}
+                    raise ValueError('caller_invite_rejected_'+str(code))
                 self.target=contact_target(h['contact'])
                 self.connected.set(); self.mark('answered')
                 self.remote=media_address(body,self.allowed_rtp)
