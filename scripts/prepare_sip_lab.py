@@ -39,7 +39,8 @@ def generate(root, module_dir, python):
         (folder/'pjproject.conf').write_text('[log_mappings]\ntype=log_mappings\n')
         (folder/'sorcery.conf').write_text('[res_pjproject]\nlog_mappings=config,pjproject.conf,criteria=type=log_mappings\n')
         (folder/'rtp.conf').write_text(f'[general]\nrtpstart={24000 if role=="bot" else 24100}\nrtpend={24099 if role=="bot" else 24199}\nstrictrtp=yes\n')
-        (folder/'logger.conf').write_text('[logfiles]\nconsole => warning,error\n')
+        (folder/'stasis.conf').write_text('[threadpool]\n; Keep Asterisk 18 defaults.\n')
+        (folder/'logger.conf').write_text('[logfiles]\nconsole => notice,warning,error\n')
         (folder/'sip.conf').write_text('[general]\nbindaddr=127.0.0.1\nbindport='+str(port)+'\n'
             'transport=udp\nallowguest=no\nalwaysauthreject=yes\ncontext=lab-deny\ndirectmedia=no\n'
             'disallow=all\nallow=ulaw\nallow=alaw\n'+

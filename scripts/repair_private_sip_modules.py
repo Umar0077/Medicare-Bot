@@ -45,12 +45,15 @@ def main():
             if not set(names)<=set((*MODULES,*EXTRA)):
                 raise ValueError('unreviewed_private_modules')
             files.extend([(directory/'modules.conf',module_configuration()),
+                          (directory/'stasis.conf','[threadpool]\n; Keep Asterisk 18 defaults.\n'),
+                          (directory/'logger.conf','[logfiles]\nconsole => notice,warning,error\n'),
                           (directory/'pjproject.conf','[log_mappings]\ntype=log_mappings\n'),
                           (directory/'sorcery.conf','[res_pjproject]\nlog_mappings=config,pjproject.conf,criteria=type=log_mappings\n')])
         for path,text in files:
             if path.is_symlink() or path.parent.is_symlink() or path.resolve().parent != path.parent:
                 raise ValueError('private_symlink_rejected')
-            if path.name!='modules.conf' and path.exists() and path.read_text()!=text:
+            if (path.name!='modules.conf' and path.exists() and path.read_text()!=text
+                    and not (path.name=='logger.conf' and path.read_text()=='[logfiles]\nconsole => warning,error\n')):
                 raise ValueError('custom_private_configuration_requires_review')
         if args.apply:
             backup=root/('module-backup-'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ'))

@@ -41,7 +41,7 @@ def audit_configuration(root,module_dir,python,allow_module_repair=False,probe_p
             for expected in (reference/role).rglob('*'):
                 if not expected.is_file() or expected.suffix not in {'.conf','.py'}:continue
                 relative=expected.relative_to(reference);target=root/relative
-                if target.name in {'modules.conf','sorcery.conf','pjproject.conf'} and target.with_name(target.name+'.new').exists():
+                if target.name in {'modules.conf','sorcery.conf','pjproject.conf','stasis.conf','logger.conf'} and target.with_name(target.name+'.new').exists():
                     fail('private_staging_file_exists',file=str(relative))
                 wanted=expected.read_text().replace(str(reference),str(root))
                 for secret,value in secrets.items():wanted=wanted.replace((reference/secret).read_text().strip(),value)
@@ -50,12 +50,12 @@ def audit_configuration(root,module_dir,python,allow_module_repair=False,probe_p
                     if target.is_symlink():raise ValueError()
                     if actual!=wanted:
                         item={'reason':'private_template_mismatch','file':str(relative)}
-                        (repairable if allow_module_repair and target.name in {'modules.conf','sorcery.conf','pjproject.conf'} else issues).append(item)
+                        (repairable if allow_module_repair and target.name in {'modules.conf','sorcery.conf','pjproject.conf','stasis.conf','logger.conf'} else issues).append(item)
                     if sys.platform=='linux' and target.stat().st_mode&0o077:fail('private_file_permissions',file=str(relative))
                     if target.suffix=='.py' and not os.access(target,os.X_OK):fail('agi_not_executable',file=str(relative))
                 except (OSError,ValueError):
                     item={'reason':'private_file_unreadable','file':str(relative)}
-                    (repairable if allow_module_repair and target.name in {'sorcery.conf','pjproject.conf'} else issues).append(item)
+                    (repairable if allow_module_repair and target.name in {'sorcery.conf','pjproject.conf','stasis.conf','logger.conf'} else issues).append(item)
     if not os.access(python,os.X_OK):fail('agi_python_not_executable')
     if not os.access(Path(__file__).with_name('sip_lab_agi.py'),os.R_OK):fail('agi_source_unreadable')
     # Exercise the *actual* AGI interpreter's imports, not a shell or an AGI request.

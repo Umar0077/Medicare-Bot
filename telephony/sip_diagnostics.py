@@ -51,6 +51,14 @@ def classify_private_log(text):
             'warnings':0,'errors':0,'findings':[],'module_names':[],
             'raw_log_not_exported':True,'legacy_load_pattern_matches':0}
     result['lines_inspected']=len(text.splitlines())
+    result['agi_stages'] = [stage for stage in ('environment','initialized','claim','admitted')
+                            if re.search(r'\bLISA_AGI_STAGE '+stage+r'\b',text)]
+    result['agi_denied'] = 'Isolated AGI denied' in text
+    # Report native reason codes, never the From header embedded in the NOTICE.
+    result['invite_auth_failure_codes'] = [int(code) for code in re.findall(
+        r'Failed to authenticate device [^\r\n]* for INVITE, code = (-?\d{1,3})\b', text)[:64]]
+    result['stasis_configuration_missing'] = bool(re.search(
+        r"Unable to load config file 'stasis\.conf'", text))
     result['journal_entries_present']=bool(text.strip() and text.strip()!='-- No entries --')
     modules=set()
     for number,line in enumerate(text.splitlines(),1):

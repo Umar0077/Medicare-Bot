@@ -42,20 +42,33 @@ def variable(name):
     return match[1]
 
 
-def main():
+def read_environment(stream):
     env = {}
     for _ in range(80):
-        line = sys.stdin.readline(4096).strip()
-        if not line:
-            break
-        key, value = line.split(': ', 1)
-        env[key] = value
+        line = stream.readline(4096)
+        if not line or not line.endswith('\n'):
+            raise ValueError('incomplete_agi_environment')
+        line = line.rstrip('\r\n')
+        if line == '':
+            return env
+        key, separator, value = line.partition(':')
+        if not separator or not re.fullmatch(r'agi_[a-z0-9_]+', key) or key in env:
+            raise ValueError('invalid_agi_environment')
+        env[key] = value.lstrip(' ')
+    raise ValueError('oversized_agi_environment')
+
+
+def main():
+    print('LISA_AGI_STAGE environment', file=sys.stderr, flush=True)
+    env = read_environment(sys.stdin)
+    print('LISA_AGI_STAGE initialized', file=sys.stderr, flush=True)
     # Always initialize deny before any credential or RPC operation.
     command('SET VARIABLE LISA_OK 0')
     command('SET VARIABLE LISA_RETURN DENY')
     uid = env['agi_uniqueid']
     operation = env.get('agi_arg_1')
     if operation=='claim':
+        print('LISA_AGI_STAGE claim', file=sys.stderr, flush=True)
         ticket = variable('SIP_HEADER(X-Lisa-Ticket)')
         if not re.fullmatch('[a-f0-9]{64}', ticket):
             raise ValueError('invalid_ticket')
@@ -65,6 +78,7 @@ def main():
         command('SET VARIABLE LISA_HANDLE '+reply['handle'])
         command('SET VARIABLE LISA_MEDIA '+reply['media_uuid'])
         command('SET VARIABLE LISA_OK 1')
+        print('LISA_AGI_STAGE admitted', file=sys.stderr, flush=True)
     elif operation=='route':
         handle = variable('LISA_HANDLE')
         reply = rpc({'op':'route', 'handle':handle, 'uniqueid':uid})
