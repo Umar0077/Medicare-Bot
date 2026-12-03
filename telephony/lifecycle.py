@@ -11,6 +11,7 @@ class CallLifecycle:
         self.record=record; self.control=control; self.journal=journal; self.config=config; self.clock=clock
         self.lock=asyncio.Lock(); self.seen=set(); self.pending_since=None; self.cancel_errors=[]
         self.observation_gap=False
+        self.independent_call_observer=False
 
     def _transition(self,state,event,error='none'):
         r=self.record; previous=r.state; r.state=state
@@ -101,7 +102,11 @@ class CallLifecycle:
                 # Observed caller disconnect is stronger evidence than media EOF.
                 if r.termination!='caller_hangup': r.termination=event.kind
                 if r.handoff==Handoff.PENDING: r.handoff=Handoff.UNKNOWN
-                if r.handoff!=Handoff.VERIFIED: self._transition(CallState.ENDING,event.kind)
+                if r.handoff!=Handoff.VERIFIED:
+                    # Media detachment is not proof the caller left the PBX.
+                    # Independent, correlated answer/bridge evidence may still arrive.
+                    state = CallState.UNKNOWN if self.independent_call_observer and event.kind=='transport_eof' and r.handoff==Handoff.UNKNOWN else CallState.ENDING
+                    self._transition(state,event.kind)
             elif event.kind=='handoff_failed' and r.handoff==Handoff.PENDING and event.attempt_id==r.attempt_id:
                 r.handoff=Handoff.FAILED; self._transition(CallState.FAILED,'handoff_failed')
             else:

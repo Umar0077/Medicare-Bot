@@ -92,6 +92,7 @@ class PersistentGateway:
         self.capacity = Capacity(self.config)
         self.registry = CallRegistry(self.capacity)
         self.tickets, self.active = {}, {}
+        self.bindings = {}  # Optional fictional identity, owned through media cleanup.
         self.tasks, self.controls = set(), set()
         self.server = self.admin = None
         self.control_path = None
@@ -103,14 +104,27 @@ class PersistentGateway:
         for uid, (expiry, _) in list(self.tickets.items()):
             if expiry <= self.clock():
                 self.tickets.pop(uid)
+                self.bindings.pop(uid, None)
 
-    def admit(self, *, synthetic_only=False, mode='bot_first'):
+    def admit(self, *, synthetic_only=False, mode='bot_first', identity=None):
         self.expire()
         if synthetic_only is not True or mode not in ('bot_first', 'user_first'):
             raise ValueError('synthetic_authorization_and_valid_mode_required')
         if self.stopping or len(self.active)+len(self.tickets) >= self.config.max_sessions:
             raise ValueError('admission_capacity')
-        uid = uuid4()
+        if identity is not None:
+            if not isinstance(identity, CallIdentity):
+                raise ValueError('validated_fictional_identity_required')
+            if any(identity.internal_id == other.internal_id or identity.media_id == other.media_id or
+                   (identity.pbx, identity.agent) == (other.pbx, other.agent) or
+                   (identity.pbx, identity.native_call) == (other.pbx, other.native_call)
+                   for other in self.bindings.values()):
+                raise ValueError('call_or_agent_already_bound')
+        uid = identity.media_id if identity else uuid4()
+        if uid in self.tickets or uid in self.active:
+            raise ValueError('duplicate_admission')
+        if identity:
+            self.bindings[uid] = identity
         self.tickets[uid] = (self.clock()+self.ttl, mode)
         return {'uuid': str(uid), 'expires_in_seconds': self.ttl, 'mode': mode}
 
@@ -166,6 +180,8 @@ class PersistentGateway:
             elif set(request) == {'op', 'uuid'} and request['op'] == 'revoke':
                 uid = UUID(request['uuid'])
                 self.tickets.pop(uid, None)
+                if uid not in self.active:
+                    self.bindings.pop(uid, None)
                 task = self.active.get(uid)
                 if task and not task.done() and not task.cancelling():
                     task.cancel()
@@ -212,7 +228,7 @@ class PersistentGateway:
             if not ticket or uid in self.active or len(self.active) >= self.config.max_sessions:
                 raise ValueError('invalid_or_used_admission')
             self.active[uid] = asyncio.current_task()
-            identity = CallIdentity(media_id=uid)
+            identity = self.bindings.get(uid) or CallIdentity(media_id=uid)
             owner = self.registry.expect(identity)
             record = CallRecord(identity)
             journal = SyntheticJournal()
@@ -286,6 +302,7 @@ class PersistentGateway:
             # A rejected replay must not release the original session's ownership.
             if uid and self.active.get(uid) is asyncio.current_task():
                 self.active.pop(uid, None)
+                self.bindings.pop(uid, None)
 
     async def close(self):
         self.stopping = True
@@ -297,6 +314,7 @@ class PersistentGateway:
             if not task.done() and not task.cancelling():
                 task.cancel()
         await asyncio.gather(*(self.tasks | self.controls), return_exceptions=True)
+        self.bindings.clear()
         for server in (self.server, self.admin):
             if server:
                 await server.wait_closed()

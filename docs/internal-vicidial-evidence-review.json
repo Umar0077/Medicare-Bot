@@ -1,0 +1,25 @@
+{
+  "status": "BLOCKED_MISSING_EVIDENCE",
+  "missing": [
+    "handler_source_hash",
+    "remote_agent_stage_support",
+    "status_vs_val_source_evidence",
+    "value_call_identity_definition",
+    "ownership_and_stale_call_rules",
+    "closer_context_and_owner",
+    "caller_only_media_topology",
+    "accepted_rejected_ambiguous_wire_samples",
+    "duplicate_timeout_reconciliation",
+    "bridge_and_answer_completion_evidence",
+    "withdrawal_race_and_termination_contract",
+    "disposition_authority_and_idempotency",
+    "durable_dnc_authority",
+    "provider_and_lab_authorizations",
+    "reviewer_and_review_time"
+  ],
+  "target_mismatches": [],
+  "deployed_contract_verified": false,
+  "live_control_enabled": false,
+  "note": "Presence is not authenticity, approval, or end-to-end verification.",
+  "manifest_sha256": "d8f2be172aaff9ffa8f727e5b82a76f196630bed53eb0a7cebc67403344dbd70"
+}
