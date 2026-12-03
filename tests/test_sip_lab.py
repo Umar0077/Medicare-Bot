@@ -72,9 +72,51 @@ class SIPLabTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.lab.route(claim['handle'],'1700000000.1'),{'route':'DENY'})
 
     async def test_harness_dialogue_grants_return_only_after_explicit_consent(self):
+        await self.exercise_handoff_eof_order(use_tcp=False)
+
+    async def test_real_loopback_eof_during_end_drain_retains_pending_handoff(self):
+        await self.exercise_handoff_eof_order(use_tcp=True)
+
+    async def exercise_handoff_eof_order(self,*,use_tcp):
         # Scripted transcripts and simulated AMI: tests shared orchestration, not ASR or native SIP.
         from scripts.synthetic_sip_acceptance import PHRASES
-        claim,transport,_=await self.call()
+        claim,transport,reader=await self.call()
+        # A private PBX may close AudioSocket as soon as it reads our END,
+        # before the local drain/close coroutine finishes. Reproduce that
+        # ordering without fabricating playout completion or consent.
+        original_write,original_drain=transport.writer.write,transport.writer.drain
+        end_sent=False
+        eof_observed=False
+        eof_ready=asyncio.Event()
+        original_eof=transport.media_eof
+        async def eof():
+            nonlocal eof_observed
+            await original_eof()
+            eof_observed=True
+            eof_ready.set()
+        transport.media_eof=eof
+        def write(data):
+            nonlocal end_sent
+            original_write(data)
+            if data==encode(Frame(0,b'')):end_sent=True
+        async def drain():
+            if end_sent and not eof_observed:
+                if use_tcp:
+                    await asyncio.wait_for(eof_ready.wait(),2)
+                else:
+                    await transport.media_eof()
+            await original_drain()
+        transport.writer.write,transport.writer.drain=write,drain
+        async def peer():
+            while True:
+                header=await reader.readexactly(3)
+                await reader.readexactly(int.from_bytes(header[1:],'big'))
+                if header[0]==0:
+                    self.writer.close()
+                    await self.writer.wait_closed()
+                    return
+        peer_task=asyncio.create_task(peer()) if use_tcp else None
+        if peer_task:self.addAsyncCleanup(self.stop_task,peer_task)
         self.lab.observer_ready=True
         await self.lab.event(event('Newstate','1700000000.1',ChannelStateDesc='Up'))
         self.writer.write(encode(Frame(0x10,bytes(1280))))
@@ -90,6 +132,11 @@ class SIPLabTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await self.lab.route(claim['handle'],'1700000000.1'),{'route':'DENY'})
         await transport.submit_transcript(PHRASES['consent'])
         await self.wait(lambda:transport.closed)
+        self.assertTrue(eof_observed)
+        self.assertEqual(transport.lifecycle.record.termination,'media_detached')
+        trace=self.lab.calls[claim['handle']]['media_detach']
+        self.assertTrue(any(e.get('planned_handoff') for e in trace))
+        self.assertTrue(any(e.get('classification')=='planned_handoff_detach' for e in trace))
         self.assertTrue(transport.lifecycle.record.consent)
         self.assertEqual(transport.lifecycle.record.conversation_outcome,'TRANSFER_READY')
         self.assertEqual(await self.lab.route(claim['handle'],'1700000000.1'),{'route':'25003'})
@@ -100,6 +147,18 @@ class SIPLabTests(unittest.IsolatedAsyncioTestCase):
         for uid in ('1700000000.1','1700000000.2'):
             await self.lab.event(event('BridgeEnter',uid,BridgeUniqueid='bridge-1'))
         self.assertEqual(transport.lifecycle.record.handoff,Handoff.VERIFIED)
+        if peer_task:await asyncio.wait_for(peer_task,2)
+        await self.lab.event(event('Hangup','1700000000.1'))
+        await self.wait(lambda:not self.lab.gateway.active)
+        self.lab.expire()
+        self.assertFalse(self.lab.calls)
+        self.assertFalse(self.lab.hold.exists())
+        self.assertEqual(self.lab.gateway.errors,0)
+
+    @staticmethod
+    async def stop_task(task):
+        task.cancel()
+        await asyncio.gather(task,return_exceptions=True)
 
     async def test_isolated_media_close_emits_protocol_end_not_fake_completion(self):
         _,transport,reader=await self.call()
@@ -107,6 +166,92 @@ class SIPLabTests(unittest.IsolatedAsyncioTestCase):
         await transport.close()
         self.assertEqual(await asyncio.wait_for(reader.readexactly(3),2),b'\x00\x00\x00')
         self.assertEqual(transport.completion_received,completed)
+
+    async def test_close_without_completed_transfer_cannot_preserve_pending_on_eof(self):
+        claim,transport,_=await self.call()
+        self.lab.observer_ready=True
+        await self.lab.event(event('Newstate','1700000000.1',ChannelStateDesc='Up'))
+        await transport.lifecycle.consent(True)
+        await transport.lifecycle.request_handoff('TRANSFER_READY')
+        await transport.close()
+        await transport.media_eof()
+        self.assertEqual(transport.lifecycle.record.handoff,Handoff.UNKNOWN)
+        self.assertEqual(await self.lab.route(claim['handle'],'1700000000.1'),{'route':'DENY'})
+        trace=self.lab.calls[claim['handle']]['media_detach']
+        self.assertFalse(any(e.get('planned_handoff') for e in trace))
+
+    async def test_caller_terminal_blocks_return_despite_late_answer_event(self):
+        claim,transport,_=await self.call()
+        self.lab.observer_ready=True
+        await transport.lifecycle.consent(True)
+        await transport.lifecycle.request_handoff('TRANSFER_READY')
+        await self.lab.event(event('Hangup','1700000000.1'))
+        await self.lab.event(event('Newstate','1700000000.1',ChannelStateDesc='Up'))
+        self.assertEqual(await self.lab.route(claim['handle'],'1700000000.1'),{'route':'DENY'})
+        self.assertIn('caller_terminal',self.lab.calls[claim['handle']]['route_attempts'][-1]['reasons'])
+
+    async def test_concurrent_media_close_sends_end_once(self):
+        _,transport,reader=await self.call()
+        await asyncio.gather(transport.close(),transport.close())
+        self.assertEqual(await asyncio.wait_for(reader.read(),2),encode(Frame(0,b'')))
+
+    async def test_media_diagnostics_retained_after_independent_caller_cleanup(self):
+        claim,transport,_=await self.call()
+        await transport.close()
+        active=await self.lab.dispatch({'op':'guard_status','ticket':self.ticket})
+        self.assertTrue(active['media_detach'])
+        await self.lab.event(event('Hangup','1700000000.1'))
+        await self.wait(lambda:not self.lab.gateway.active)
+        self.lab.expire()
+        final=await self.lab.dispatch({'op':'guard_status','ticket':self.ticket})
+        self.assertTrue(final['finished'])
+        self.assertEqual(final['report']['media_detach'],active['media_detach'])
+        self.assertFalse(final['report']['actual_vicidial_connection_verified'])
+
+    async def completed_transfer_fixture(self):
+        # Adapter-boundary fixture only. The dialogue tests above supply real
+        # shared-engine completion; these inject failure orderings around END.
+        claim,transport,reader=await self.call()
+        self.lab.observer_ready=True
+        await self.lab.event(event('Newstate','1700000000.1',ChannelStateDesc='Up'))
+        await transport.lifecycle.consent(True)
+        await transport.lifecycle.request_handoff('TRANSFER_READY')
+        transport.ended_generation=transport.playout.generation
+        row=self.lab.calls[claim['handle']]
+        row['terminal_response']=[{'phase':'completed','signal':'[TRANSFER]',
+                                  'generation_id':transport.ended_generation}]
+        return claim,transport,reader
+
+    async def test_end_drain_failure_revokes_planned_detach(self):
+        claim,transport,_=await self.completed_transfer_fixture()
+        async def fail_drain():
+            await transport.media_eof()
+            raise ConnectionError('fictional peer failed during END drain')
+        transport.writer.drain=fail_drain
+        await transport.close()
+        self.assertTrue(transport.lifecycle.record.technical_failure)
+        self.assertEqual(transport.lifecycle.record.handoff,Handoff.UNKNOWN)
+        self.assertEqual(await self.lab.route(claim['handle'],'1700000000.1'),{'route':'DENY'})
+
+    async def test_stale_terminal_generation_cannot_arm_detach(self):
+        claim,transport,_=await self.completed_transfer_fixture()
+        transport.playout.cancel(transport.playout.generation+1)
+        await transport.close()
+        await transport.media_eof()
+        self.assertEqual(await self.lab.route(claim['handle'],'1700000000.1'),{'route':'DENY'})
+        self.assertEqual(transport.lifecycle.record.handoff,Handoff.UNKNOWN)
+
+    async def test_withdrawal_during_end_drain_still_blocks_return(self):
+        claim,transport,_=await self.completed_transfer_fixture()
+        async def withdraw_drain():
+            await self.lab.dispatch({'op':'guard_stop','ticket':self.ticket,
+                'text':'Do not call me again.','confidence':1.0})
+            await transport.media_eof()
+        transport.writer.drain=withdraw_drain
+        await transport.close()
+        self.assertTrue(self.lab.store.blocked('SIM_PARTICIPANT'))
+        self.assertEqual(transport.lifecycle.record.handoff,Handoff.CANCELLED)
+        self.assertEqual(await self.lab.route(claim['handle'],'1700000000.1'),{'route':'DENY'})
 
     async def test_route_denial_evidence_does_not_promote_unverified_consent(self):
         claim,transport,_=await self.call()

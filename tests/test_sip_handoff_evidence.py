@@ -52,3 +52,10 @@ class HandoffEvidenceTests(unittest.IsolatedAsyncioTestCase):
             'bot_text':['Fictional text'],'conversation_outcome':None},'last_call_status':{'ticket':'SECRET','report':{'guard_id':'SECRET'}}})
         self.assertNotIn('SECRET',str(result))
         self.assertTrue(result['call_report_present'])
+
+    def test_media_detach_classification_survives_safe_review(self):
+        trace=[{'stage':'peer_eof','classification':'planned_handoff_detach',
+                'handoff_before':'pending','handoff_after':'pending','elapsed_seconds':1.2}]
+        result=safe_case({'call':{'media_detach':trace},'last_call_status':{'media_detach':trace}})
+        self.assertEqual(result['call']['media_detach'],trace)
+        self.assertEqual(result['last_call_status']['media_detach'],trace)

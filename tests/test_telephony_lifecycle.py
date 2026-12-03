@@ -38,6 +38,67 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
     async def test_ack_is_pending_not_verified(self):
         await self.pending();self.assertEqual(self.record.handoff,Handoff.PENDING)
         self.assertEqual(self.record.state,CallState.PENDING)
+    async def arm_detach(self):
+        self.l.independent_call_observer=True
+        await self.pending()
+        return await self.l.begin_local_media_detach(self.record.attempt_id,self.record.consent_revision)
+    async def test_expected_media_detach_preserves_pending_not_connection(self):
+        self.assertTrue(await self.arm_detach())
+        for _ in range(2):await self.l.observe(self.event(kind='transport_eof'))
+        self.assertEqual(self.record.handoff,Handoff.PENDING)
+        self.assertEqual(self.record.state,CallState.PENDING)
+        self.assertEqual(self.record.termination,'media_detached')
+        self.assertFalse(await self.l.observe(self.event(caller_connected=False)))
+        self.assertTrue(await self.l.observe(self.event()))
+    async def test_unplanned_eof_cannot_be_reclassified_after_the_fact(self):
+        self.l.independent_call_observer=True
+        await self.pending()
+        await self.l.observe(self.event(kind='transport_eof'))
+        self.assertFalse(await self.l.begin_local_media_detach(self.record.attempt_id,self.record.consent_revision))
+        self.assertEqual(self.record.handoff,Handoff.UNKNOWN)
+    async def test_local_detach_requires_current_attempt_revision_and_observer(self):
+        await self.pending()
+        args=(self.record.attempt_id,self.record.consent_revision)
+        self.assertFalse(await self.l.begin_local_media_detach(*args))
+        self.l.independent_call_observer=True
+        self.assertFalse(await self.l.begin_local_media_detach(uuid4(),args[1]))
+        self.assertFalse(await self.l.begin_local_media_detach(args[0],args[1]+1))
+        self.assertTrue(await self.l.begin_local_media_detach(*args))
+        self.record.consent_revision+=1
+        await self.l.observe(self.event(kind='transport_eof'))
+        self.assertEqual(self.record.handoff,Handoff.UNKNOWN)
+    async def test_caller_hangup_overrides_planned_detach(self):
+        self.assertTrue(await self.arm_detach())
+        await self.l.observe(self.event(kind='caller_hangup'))
+        await self.l.observe(self.event(kind='transport_eof'))
+        self.assertEqual(self.record.termination,'caller_hangup')
+        self.assertEqual(self.record.state,CallState.ENDING)
+        self.assertFalse(await self.l.observe(self.event()))
+    async def test_withdrawal_invalidates_planned_detach(self):
+        self.assertTrue(await self.arm_detach())
+        await self.l.withdraw(dnc=True)
+        await self.l.observe(self.event(kind='transport_eof'))
+        self.assertEqual(self.record.handoff,Handoff.CANCELLED)
+        self.assertTrue(self.record.dnc)
+        self.assertFalse(self.record.consent)
+        self.assertFalse(await self.l.observe(self.event()))
+    async def test_observer_gap_invalidates_planned_detach(self):
+        self.assertTrue(await self.arm_detach())
+        await self.l.observe(self.event(kind='connection_gap'))
+        await self.l.observe(self.event(kind='transport_eof'))
+        self.assertEqual(self.record.handoff,Handoff.UNKNOWN)
+        self.assertFalse(await self.l.observe(self.event()))
+    async def test_deadline_not_extended_by_planned_detach(self):
+        self.assertTrue(await self.arm_detach())
+        self.now=1
+        await self.l.observe(self.event(kind='transport_eof'))
+        self.assertEqual(self.record.handoff,Handoff.UNKNOWN)
+    async def test_media_write_failure_invalidates_planned_detach(self):
+        self.assertTrue(await self.arm_detach())
+        await self.l.technical_failure('media_end_failed')
+        await self.l.observe(self.event(kind='transport_eof'))
+        self.assertEqual(self.record.handoff,Handoff.UNKNOWN)
+        self.assertFalse(await self.l.observe(self.event()))
     async def test_no_consent_or_nontransfer_cannot_submit(self):
         self.assertFalse(await self.l.request_handoff('TRANSFER_READY'))
         await self.l.consent(True)

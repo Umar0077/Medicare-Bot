@@ -67,25 +67,65 @@ class SIPLab:
                 row['terminal_response']=(row['terminal_response']+[
                     {k:payload[k] for k in ('phase','generation_id','signal')}])[-16:]
         transport.send_event=observe_conversation
-        original_close = transport.close
-        async def close_media():
-            if transport.closed:
-                return
+        original_eof=transport.media_eof
+        async def observe_eof():
+            before=transport.lifecycle.record.handoff.value
+            observed=False
             try:
-                await transport.playout.close()
-                transport.writer.write(encode(Frame(0, b'')))
-                await asyncio.wait_for(transport.writer.drain(), 1)
-            except (ConnectionError, OSError, TimeoutError):
-                if transport.lifecycle.record.termination not in {'caller_hangup','transport_eof'}:
-                    await transport.lifecycle.technical_failure('media_end_failed')
+                await original_eof()
+                observed=True
             finally:
-                await original_close()
-                await local_intents.close()
+                record=transport.lifecycle.record
+                self._media_evidence(row,'peer_eof',handoff_before=before,handoff_after=record.handoff.value,
+                    classification='planned_handoff_detach' if observed and record.termination=='media_detached' else 'unexpected_media_end')
+        transport.media_eof=observe_eof
+        original_close = transport.close
+        close_lock=asyncio.Lock()
+        async def close_media():
+            async with close_lock:
+                if transport.closed:
+                    return
+                planned=False
+                try:
+                    terminal=row['terminal_response'][-1] if row['terminal_response'] else {}
+                    completed=(terminal.get('phase')=='completed' and terminal.get('signal')=='[TRANSFER]' and
+                        terminal.get('generation_id')==transport.ended_generation==transport.playout.generation and
+                        not transport.playout.closed and not transport.playout.error and not transport.playout.pending)
+                    self._media_evidence(row,'close_started',transfer_playout_completed=completed)
+                    await transport.playout.close()
+                    lease=self.integration.leases[transport.identity.internal_id]
+                    record=transport.lifecycle.record
+                    if (completed and self.observer_ready and not lease.gap and not lease.terminal and
+                            row['caller'] in row['answered']):
+                        planned=await transport.lifecycle.begin_local_media_detach(record.attempt_id,record.consent_revision)
+                    # No await between arming and writing END: an earlier EOF
+                    # cannot be relabeled as a planned detach.
+                    transport.writer.write(encode(Frame(0, b'')))
+                    self._media_evidence(row,'end_frame_sent',planned_handoff=planned)
+                    await asyncio.wait_for(transport.writer.drain(), 1)
+                    self._media_evidence(row,'end_frame_drained')
+                except (ConnectionError, OSError, TimeoutError) as exc:
+                    self._media_evidence(row,'end_frame_failed',error_type=type(exc).__name__)
+                    if (transport.lifecycle.record.termination!='caller_hangup' and
+                            (planned or transport.lifecycle.record.termination!='transport_eof')):
+                        await transport.lifecycle.technical_failure('media_end_failed')
+                except asyncio.CancelledError:
+                    self._media_evidence(row,'close_cancelled')
+                    raise
+                finally:
+                    await original_close()
+                    await local_intents.close()
+                    self._media_evidence(row,'media_closed')
         # Asterisk 18.10's application does not return normally on AudioSocket
         # termination. Send the real protocol end frame; private TryExec then
         # returns to an independent consent gate, never directly to Dial.
         transport.close = close_media
         return self.factory(transport)
+
+    @staticmethod
+    def _media_evidence(row,stage,**fields):
+        row['media_detach']=(row['media_detach']+[dict(stage=stage,
+            elapsed_seconds=round(time.monotonic()-row['created'],3),**fields)])[-16:]
 
     def enroll(self, participant, agent, mode='user_first'):
         from .models import synthetic_id
@@ -118,7 +158,8 @@ class SIPLab:
         handle = secrets.token_hex(32)
         self.calls[handle] = {'identity': identity, 'caller': channel, 'closer': None, 'answered': set(),
             'bridges': {}, 'attempt': None, 'issued': False, 'dial_channel': None, 'expires': time.monotonic()+240}
-        self.calls[handle].update(guard_id=hashlib.sha256(ticket.encode()).hexdigest(),bot_text=[],guard_stopped=False,terminal_response=[],route_attempts=[])
+        self.calls[handle].update(guard_id=hashlib.sha256(ticket.encode()).hexdigest(),bot_text=[],guard_stopped=False,
+            terminal_response=[],route_attempts=[],media_detach=[],created=time.monotonic())
         self.channel_map[channel] = handle
         # Persist a restart barrier before returning a credential. Removed only
         # after all independently observed caller terminations and media cleanup.
@@ -136,14 +177,17 @@ class SIPLab:
             return {'route': 'DENY'}
         r = lifecycle.record
         checks={'return_disabled':not self.return_enabled,'observer_not_ready':not self.observer_ready,
-                'observation_gap':lease.gap,'permit_already_issued':row['issued'],
+                'observation_gap':lease.gap or lifecycle.observation_gap,'permit_already_issued':row['issued'],
+                'caller_terminal':lease.terminal or r.termination=='caller_hangup',
                 'no_explicit_consent':not r.consent,'withdrawn':r.withdrawn,'dnc':r.dnc,
                 'technical_failure':r.technical_failure,'conversation_not_transfer_ready':r.conversation_outcome!='TRANSFER_READY',
                 'handoff_not_pending':r.handoff!=Handoff.PENDING,
                 'handoff_deadline_expired':lifecycle.pending_since is None or time.monotonic()-lifecycle.pending_since>30,
                 'caller_not_observed_answered':row['caller'] not in row['answered']}
         reasons=[name for name,blocked in checks.items() if blocked]
-        row['route_attempts']=(row['route_attempts']+[{'permitted':not reasons,'reasons':reasons}])[-8:]
+        row['route_attempts']=(row['route_attempts']+[{'permitted':not reasons,'reasons':reasons,
+            'elapsed_seconds':round(time.monotonic()-row['created'],3),'handoff':r.handoff.value,
+            'state':r.state.value}])[-8:]
         if reasons:
             return {'route': 'DENY'}
         row['attempt'], row['issued'] = r.attempt_id, True
@@ -237,6 +281,7 @@ class SIPLab:
                 summary['guard_stopped']=row['guard_stopped']
                 summary['bot_text']=row['bot_text']
                 summary['terminal_response']=row['terminal_response']
+                summary['media_detach']=row['media_detach']
                 summary['route_attempts']=row['route_attempts']
                 summary['return_issued']=row['issued']
                 summary['suppression_persisted']=self.store.blocked(lease.participant)
@@ -282,6 +327,7 @@ class SIPLab:
                     'listening':bool(transport and transport.ended_generation is not None and transport.listening_generation==transport.ended_generation),
                     'return_issued':row['issued'],'bot_text':row['bot_text'],
                     'terminal_response':row['terminal_response'],'route_attempts':row['route_attempts'],
+                    'media_detach':row['media_detach'],
                     'conversation_outcome':lease.lifecycle.record.conversation_outcome if lease.lifecycle else None,
                     'handoff':lease.lifecycle.record.handoff.value if lease.lifecycle else 'not_requested'}
         if op == 'health' and set(request)=={'op'}:

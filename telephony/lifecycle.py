@@ -12,6 +12,31 @@ class CallLifecycle:
         self.lock=asyncio.Lock(); self.seen=set(); self.pending_since=None; self.cancel_errors=[]
         self.observation_gap=False
         self.independent_call_observer=False
+        self._local_media_detach=None
+
+    def _pending_detach_safe(self):
+        r=self.record
+        return (self.independent_call_observer and r.state==CallState.PENDING and
+                r.handoff==Handoff.PENDING and r.attempt_id is not None and r.consent and
+                r.conversation_outcome=='TRANSFER_READY' and not r.withdrawn and not r.dnc and
+                not r.technical_failure and not self.observation_gap and
+                r.termination in {None,'media_detached'} and self.pending_since is not None and
+                self.clock()-self.pending_since<=self.config.handoff_timeout)
+
+    async def begin_local_media_detach(self,attempt_id,consent_revision):
+        """Opt-in for a completed local playout; never authorizes or verifies a route.
+
+        Only the private SIP adapter uses this, immediately before sending END.
+        An unplanned EOF retains the existing unknown-outcome behavior.
+        """
+        async with self.lock:
+            r=self.record
+            if (not self._pending_detach_safe() or r.termination is not None or
+                    (attempt_id,consent_revision)!=(r.attempt_id,r.consent_revision)):
+                return False
+            self._local_media_detach=(attempt_id,consent_revision)
+            self._transition(r.state,'local_media_detach_started')
+            return True
 
     def _transition(self,state,event,error='none'):
         r=self.record; previous=r.state; r.state=state
@@ -99,13 +124,21 @@ class CallLifecycle:
                 if not valid: return False
                 r.handoff=Handoff.VERIFIED; self._transition(CallState.VERIFIED,'handoff_verified')
             elif event.kind in {'caller_hangup','transport_eof'}:
+                if (event.kind=='transport_eof' and self._pending_detach_safe() and
+                        self._local_media_detach==(r.attempt_id,r.consent_revision)):
+                    # The private PBX is leaving AudioSocket to ask the route
+                    # gate. This is neither lost call ownership nor a handoff.
+                    r.termination='media_detached'
+                    self._transition(r.state,'local_media_detach_observed')
+                    return True
                 # Observed caller disconnect is stronger evidence than media EOF.
                 if r.termination!='caller_hangup': r.termination=event.kind
                 if r.handoff==Handoff.PENDING: r.handoff=Handoff.UNKNOWN
                 if r.handoff!=Handoff.VERIFIED:
                     # Media detachment is not proof the caller left the PBX.
                     # Independent, correlated answer/bridge evidence may still arrive.
-                    state = CallState.UNKNOWN if self.independent_call_observer and event.kind=='transport_eof' and r.handoff==Handoff.UNKNOWN else CallState.ENDING
+                    state = CallState.UNKNOWN if (self.independent_call_observer and event.kind=='transport_eof' and
+                        r.handoff==Handoff.UNKNOWN and r.termination!='caller_hangup') else CallState.ENDING
                     self._transition(state,event.kind)
             elif event.kind=='handoff_failed' and r.handoff==Handoff.PENDING and event.attempt_id==r.attempt_id:
                 r.handoff=Handoff.FAILED; self._transition(CallState.FAILED,'handoff_failed')

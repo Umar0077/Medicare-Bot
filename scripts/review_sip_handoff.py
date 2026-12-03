@@ -9,7 +9,7 @@ import wave
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from scripts.synthetic_sip_acceptance import transcribe
 
-CALL_FIELDS=('conversation_outcome','handoff','bot_text','terminal_response','route_attempts',
+CALL_FIELDS=('conversation_outcome','handoff','bot_text','terminal_response','route_attempts','media_detach',
              'return_issued','media_closed','caller_terminal_observed','observation_gap',
              'guard_stopped','suppression_write_failed')
 CASE_FIELDS=('scenario','stage','status','error_type','failure','endpoint_failures',
@@ -23,7 +23,7 @@ def safe_case(case):
     result['call']={k:call[k] for k in CALL_FIELDS if k in call}
     last=case.get('last_call_status',{})
     result['last_call_status']={k:last[k] for k in ('finished','ready','completed','listening',
-        'return_issued','conversation_outcome','handoff','bot_text','terminal_response','route_attempts') if k in last}
+        'return_issued','conversation_outcome','handoff','bot_text','terminal_response','route_attempts','media_detach') if k in last}
     return result
 
 
