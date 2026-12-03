@@ -1,6 +1,6 @@
 # Medicare Lisa: isolated telephone acceptance
 
-Startup repair baseline: `b80eaa1`. Server-reported gateway startup, 9024 listener, admission,
+Readiness repair baseline: `9c0f134`. Server-reported gateway startup, 9024 listener, admission,
 zero restarts, healthy 8380 and operational 9021–9023 are accepted as established.
 No reinstall, systemd repair, production reload or historical simulation matrix
 is part of this procedure.
@@ -45,6 +45,37 @@ module, configuration or runtime directory is changed.
 
 ## Exact setup and execution
 
+### Readiness correction in this revision
+
+The actual `18.10.0~dfsg+~cs6.10.40431411-2` version was already supported by the
+regex. The failure was treating a transient/incomplete CLI reply as proof of an
+unsupported version. Both modes already called `run_native`; they now share its
+single `validate_startup` barrier. Empty, partial, temporarily unavailable CLI
+responses and nonzero CLI results retry inside the original **15-second** startup
+deadline. Complete incompatible version tokens fail immediately. All ten modules,
+runtime directories and both parsed dialplans must validate before admission;
+unresolved configuration responses fail at that same deadline. Cleanup retains
+its separate existing bounded waits; no readiness timeout was increased.
+
+`startup_cli` retains the first and latest sanitized observations (32 maximum),
+classifications and CLI exit statuses. No arbitrary CLI output or UUID is saved.
+`private_process_cleanup` records exit status before cleanup, whether the runner
+sent SIGTERM/SIGKILL and the final status. A historical `-9` cannot establish its
+source by itself; the old runner's kill escalation can produce it, and an empty
+kernel-log search is not proof of causation. New records distinguish observed
+pre-cleanup exits from runner signals without claiming to diagnose OOM.
+
+The prior `unable to load` / `failed` category labels do not identify the actual
+failing component. New warning records associate categories with allowlisted
+source files, config files and required modules on the **same log line**, flagging
+unresolved warnings for review. Required module/dialplan failures remain blocking;
+warnings are not silently declared benign or suppressed. Actual server warning
+causes remain unverified until these new records are collected.
+
+Additional deterministic parsing defects corrected: `Not Running` no longer
+satisfies module readiness, and `10 active channels` no longer matches the
+zero-channel cleanup test. Existing voice/engine/gateway code is unchanged.
+
 The server's confirmed installed module directory is
 `/usr/lib/x86_64-linux-gnu/asterisk/modules`, from `core show settings` and
 `/etc/asterisk/asterisk.conf`. The shared generator previously embedded the wrong
@@ -74,10 +105,11 @@ Set-Location 'C:\Users\aliah\OneDrive\Desktop\FE Bot\voicebot-master'
 git status --short
 git diff --check
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p test_telephone_acceptance.py -v
-git add -- scripts/telephone_acceptance.py scripts/verify_native_asterisk.py telephony/asterisk_lab.py tests/test_telephone_acceptance.py deploy/internal-gateway/telephone-acceptance.md deploy/native-lab/README.md
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_asterisk_readiness.py -v
+git add -- scripts/telephone_acceptance.py telephony/asterisk_lab.py tests/test_telephone_acceptance.py tests/test_asterisk_readiness.py deploy/internal-gateway/telephone-acceptance.md
 git diff --cached --stat
 git diff --cached
-git commit -m "Fix private Asterisk module preflight and admission startup ordering"
+git commit -m "Fix transient Asterisk readiness and attribute private process cleanup"
 git rev-parse HEAD
 git push origin main
 ```
@@ -102,9 +134,10 @@ reviewed_commit=REPLACE_WITH_REVIEWED_COMMIT_HASH
 git fetch origin main || exit 1
 git merge-base --is-ancestor "$reviewed_commit" origin/main || exit 1
 git diff --stat HEAD "$reviewed_commit"
-# Check the diff contains only the six reviewed utility/test/doc files.
+# Check the diff contains only the five reviewed utility/test/doc files.
 git merge --ff-only "$reviewed_commit" || exit 1
 .venv/bin/python -m unittest discover -s tests -p test_telephone_acceptance.py -v
+.venv/bin/python -m unittest discover -s tests -p test_asterisk_readiness.py -v
 ```
 
 ### 3. Validate startup, then execute acceptance
@@ -134,6 +167,8 @@ sudo -u medicare-gateway .venv/bin/python scripts/telephone_acceptance.py \
   --output "/var/lib/medicare-telephone-gateway/startup-$run_stamp" || { echo 'STOP: startup validation failed'; exit 1; }
 # STOP unless exit code 0 and report status PASS_STARTUP_ONLY with cleanup PASS.
 sudo -u medicare-gateway cat "/var/lib/medicare-telephone-gateway/startup-$run_stamp/report.json"
+# Review startup_log_summary.warning_records if warnings_require_review is true;
+# a readiness PASS does not explain all startup warnings.
 
 # Real speech/native media acceptance. Each output directory must be NEW.
 # Run individually and review each result before continuing.
@@ -141,6 +176,10 @@ sudo -u medicare-gateway .venv/bin/python scripts/telephone_acceptance.py \
   --authorized-synthetic --scenario greeting \
   --module-dir "$module_dir" \
   --output "/var/lib/medicare-telephone-gateway/accept-greeting-$run_stamp"
+
+# For this readiness fix, stop here and inspect the greeting report/audio.
+# The remaining individual scenarios below are available after greeting review;
+# they are not a requirement to rerun historical simulation matrices.
 
 sudo -u medicare-gateway .venv/bin/python scripts/telephone_acceptance.py \
   --authorized-synthetic --scenario refusal \
@@ -201,7 +240,7 @@ Failures retain `failed_stage`, structured `startup_error` (including module nam
 missing library names, errno or child/CLI exit status when applicable), final child
 exit code and an allowlisted `startup_log_summary` inside `report.json`. Arbitrary
 console text, configuration, credentials and admission UUIDs are not copied.
-The final child exit code may reflect cleanup's SIGTERM; an early crash's original
+The final child exit code may reflect cleanup's SIGTERM or SIGKILL; an early crash's original
 exit status is also recorded in `startup_error.child_exit_code`. Fix the named
 installation/access/dependency issue with the administrator; never auto-install,
 change production permissions, or weaken sandboxing. Fresh timestamped output
@@ -308,10 +347,11 @@ rollback_rev=$(cat "$update_note")
 git status --short
 test -z "$(git status --porcelain)" || { echo 'STOP: preserve subsequent edits'; exit 1; }
 git restore --source="$rollback_rev" --worktree -- \
-  scripts/telephone_acceptance.py scripts/verify_native_asterisk.py \
-  tests/test_telephone_acceptance.py deploy/internal-gateway/telephone-acceptance.md \
-  deploy/native-lab/README.md
-# The new unused helper can remain; do not reset the shared checkout or restart services.
+  scripts/telephone_acceptance.py telephony/asterisk_lab.py \
+  tests/test_telephone_acceptance.py tests/test_asterisk_readiness.py \
+  deploy/internal-gateway/telephone-acceptance.md
+# This also removes the new readiness test if absent at the rollback revision.
+# Do not reset the shared checkout or restart services.
 git diff --stat
 ```
 
@@ -321,10 +361,14 @@ needed because production routes/listeners were never modified.
 
 ## Verification performed in development
 
-* Updated acceptance utility: **16 tests PASS** (module paths/readability/dependencies,
+* Updated acceptance utility: **17 tests PASS** (shared startup-only/greeting transient
+  response recovery, module paths/readability/dependencies,
   startup-before-admission, early exit diagnostics, zero-session cleanup, privacy,
   isolated generated config,
   energy/silence observation, deadlines, busy-gateway refusal and failure cleanup).
+* New readiness regressions: **9 tests PASS**, including the exact Ubuntu version,
+  transient replies, unavailable commands, CLI exit status, delayed modules,
+  incompatible versions, deadline failure, signal attribution and warning privacy.
 * Existing gateway suite: **9 PASS, 1 Linux-only skip** on Windows/Python 3.12.10.
 * Browser transport parity: **6 PASS**. Python compile and `git diff --check` pass.
 * Offline 25003 contract utility: **10 assertions PASS**, deployed verification false.

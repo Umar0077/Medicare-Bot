@@ -27,8 +27,9 @@ from telephony.models import CallIdentity
 from telephony.native_lab import MockCloserEndpoint
 from telephony.registry import CallRegistry
 from scripts.verify_native_asterisk import configuration, command, audio_evidence
-from telephony.asterisk_lab import (CONFIRMED_MODULE_DIR, MODULES, StartupError,
-    validate_modules, validate_private_directories, diagnostic_summary)
+from telephony.asterisk_lab import (CONFIRMED_MODULE_DIR, StartupError,
+    validate_modules, validate_private_directories, diagnostic_summary,
+    validate_startup, stop_private, no_active_channels)
 
 CONTROL = '/run/medicare-telephone-gateway/control.sock'
 PHRASES = {
@@ -203,36 +204,7 @@ async def run_native(root, scenario, report, module_dir=CONFIRMED_MODULE_DIR, st
         with (root / 'private-console.log').open('wb') as log:
             process = await asyncio.create_subprocess_exec('/usr/sbin/asterisk', '-f', '-n', '-C', str(config), stdout=log, stderr=log,
                 env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'HOME': str(root/'data')})
-        async def ready():
-            if process.returncode is not None:
-                raise StartupError('private_asterisk_exited', child_exit_code=process.returncode)
-            if not (root / 'run/asterisk.ctl').exists():
-                return False
-            try:
-                version = await command(config, 'core show version')
-            except (RuntimeError, TimeoutError):
-                return False  # Socket existence alone is not CLI readiness.
-            version_match = re.search(r'\bAsterisk (18\.10\.0(?:[~+_-][A-Za-z0-9.+~_-]+)?)(?:\s|$)', version)
-            if not version_match:
-                raise StartupError('private_asterisk_version_mismatch')
-            report['asterisk_version'] = version_match.group(1)
-            return True
-        await wait_until(ready, 15)
-        report['stage'] = 'private_configuration_validation'
-        settings = await command(config, 'core show settings')
-        if report['module_preflight']['module_directory'] not in settings or str(root/'run') not in settings:
-            raise StartupError('private_runtime_directories_mismatch')
-        missing = []
-        for module in MODULES:
-            output = await command(config, f'module show like {module}.so')
-            if not re.search(r'^'+re.escape(module)+r'\.so\s+.*\bRunning\b', output, re.M):
-                missing.append(module+'.so')
-        if missing:
-            raise StartupError('private_modules_not_running', missing_modules=missing)
-        if 'AudioSocket(' not in await command(config, 'dialplan show 79791@lab-ingress'):
-            raise StartupError('private_dialplan_not_loaded')
-        if 'Playback(' not in await command(config, 'dialplan show 25003@lab-closer'):
-            raise StartupError('private_closer_dialplan_not_loaded')
+        await validate_startup(process, root, report['module_preflight']['module_directory'], command, report)
         report['startup'] = 'PASS'
         if startup_only:
             return
@@ -277,7 +249,7 @@ async def run_native(root, scenario, report, module_dir=CONFIRMED_MODULE_DIR, st
         await command(config, f'channel redirect {names[0]} lab-caller,say,1')
         report['stage'] = 'caller_speech_and_response'
         async def finished():
-            return '0 active channels' in await command(config, 'core show channels count')
+            return no_active_channels(await command(config, 'core show channels count'))
         await wait_until(finished, 35)
         report['stage'] = 'directional_media_validation'
         report['media'] = {'incoming': incoming_evidence(root/'incoming.wav'),
@@ -300,14 +272,9 @@ async def run_native(root, scenario, report, module_dir=CONFIRMED_MODULE_DIR, st
     finally:
         # Independent cleanup: a private PBX failure cannot skip ticket revocation.
         failures = []
+        report['private_process_cleanup'] = {}
         try:
-            if process and process.returncode is None:
-                process.terminate()
-                try:
-                    await asyncio.wait_for(process.wait(), 5)
-                except TimeoutError:
-                    process.kill()
-                    await asyncio.wait_for(process.wait(), 5)
+            await stop_private(process, report['private_process_cleanup'])
         except Exception:
             failures.append('private_asterisk_cleanup_failed')
         report['child_exit_code'] = process.returncode if process else None
@@ -343,7 +310,7 @@ async def run_native(root, scenario, report, module_dir=CONFIRMED_MODULE_DIR, st
 
 
 async def execute(args):
-    report = {'baseline': 'b80eaa1', 'production_enabled': False, 'scenario': args.scenario,
+    report = {'baseline': '9c0f134', 'production_enabled': False, 'scenario': args.scenario,
               'status': 'FAIL', 'real_provider_acceptance': 'NOT_RUN'}
     report['contracts'] = await mocked_contracts()
     if args.contracts_only:

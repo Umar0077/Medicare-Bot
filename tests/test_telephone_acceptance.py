@@ -13,7 +13,7 @@ from scripts import verify_native_asterisk as native
 
 
 @contextmanager
-def private_ready(root, version='18.10.0'):
+def private_ready(root, version='18.10.0', transient_versions=()):
     process = Mock(returncode=None)
     process.wait = AsyncMock(return_value=0)
     process.terminate.side_effect = lambda: setattr(process, 'returncode', 0)
@@ -21,13 +21,14 @@ def private_ready(root, version='18.10.0'):
         (root/'run').mkdir()
         (root/'run/asterisk.ctl').touch()
         (root/'extensions.conf').write_text('AudioSocket('+placeholder+') Playback(')
+    pending_versions = iter(transient_versions)
     async def cli(config, instruction):
         if instruction == 'core show version':
-            return 'Asterisk '+version+' built for fixture'
+            return next(pending_versions, 'Asterisk '+version+' built for fixture')
         if instruction == 'core show settings':
             return lab.CONFIRMED_MODULE_DIR+' '+str(root/'run')
         if instruction.startswith('module show like '):
-            return instruction.split()[-1]+' fixture Running'
+            return instruction.split()[-1]+' fixture 0 Running'
         return (root/'extensions.conf').read_text()
     with ExitStack() as stack:
         stack.enter_context(patch.object(acceptance, 'validate_modules', return_value={'module_directory': lab.CONFIRMED_MODULE_DIR}))
@@ -155,6 +156,24 @@ class AcceptanceTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as folder, private_ready(Path(folder), '18.10.0~dfsg+ubuntu-1'):
             await acceptance.run_native(Path(folder), 'optout', report, startup_only=True)
         self.assertEqual(report['startup'], 'PASS')
+
+    async def test_startup_only_and_greeting_share_transient_readiness(self):
+        for startup_only in (True, False):
+            report = {}
+            with tempfile.TemporaryDirectory() as folder, \
+                 private_ready(Path(folder), '18.10.0~dfsg+~cs6.10.40431411-2', ('', 'Asterisk 18.')), \
+                 patch.object(acceptance, 'control', new_callable=AsyncMock,
+                              return_value={'ready': True, 'active_sessions': 1}) as control:
+                if startup_only:
+                    await acceptance.run_native(Path(folder), 'greeting', report, startup_only=True)
+                    control.assert_not_awaited()
+                else:
+                    # Deliberately busy AFTER shared startup: no admission/cloud.
+                    with self.assertRaises(lab.StartupError) as error:
+                        await acceptance.run_native(Path(folder), 'greeting', report)
+                    self.assertEqual(error.exception.details['reason'], 'gateway_must_be_idle_on_9024_with_mocked_control')
+                self.assertEqual(report['startup'], 'PASS')
+                self.assertEqual(report['startup_cli'][0]['classification'], 'empty_response')
 
     async def test_private_directory_write_failure_is_actionable(self):
         with tempfile.TemporaryDirectory() as folder:
