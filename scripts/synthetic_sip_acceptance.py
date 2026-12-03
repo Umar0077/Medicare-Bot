@@ -79,6 +79,41 @@ def semantic_checks(scenario, caller_transcript, call, *, closer_transcript='', 
             'closer_not_connected':not closer_connected}
 
 
+def continuation_blockers(case,health,errors_before):
+    """A failed recording assertion is not permission to reuse uncertain ownership."""
+    blockers=[]
+    if case.get('status') not in {'PASS_PRIVATE_LAB_ASR_CRITERIA','FAIL_SEMANTIC_CRITERIA'}:
+        blockers.append('protocol_or_cleanup_failed')
+    call=case.get('call',{})
+    if call.get('caller_terminal_observed') is not True or call.get('media_closed') is not True:
+        blockers.append('call_ownership_unresolved')
+    if call.get('observation_gap') is not False or call.get('suppression_write_failed') is not False:
+        blockers.append('observation_or_suppression_unsafe')
+    if case.get('cleanup_errors') or case.get('endpoint_failures'):
+        blockers.append('endpoint_cleanup_unsafe')
+    for snapshot in (case.get('final_cleanup',{}),health):
+        if any(type(snapshot.get(k)) is not int or snapshot[k]!=0 for k in
+               ('calls','admissions','active_sessions','pending_enrollments')):
+            blockers.append('resources_not_released')
+        capacity=snapshot.get('capacity',{})
+        if set(capacity)!={'active','pending','providers','queued'} or any(type(v) is not int or v!=0 for v in capacity.values()):
+            blockers.append('capacity_not_released')
+        if snapshot.get('reconciliation_required') is not False:
+            blockers.append('reconciliation_hold_or_unknown')
+        if type(snapshot.get('errors')) is not int or snapshot['errors']!=errors_before:
+            blockers.append('gateway_error_or_unknown')
+    if health.get('ami_ready') is not True or health.get('ready') is not True:
+        blockers.append('gateway_or_observer_not_ready')
+    # Only missing recorded words may fail without halting the remaining independent cases.
+    recording_checks={'termination_acknowledgment_heard','medicare_topic_heard','call_purpose_heard',
+                      'automated_identity_heard','closer_phrase_heard_by_caller','caller_phrase_heard_by_closer'}
+    checks=case.get('semantic_checks',{})
+    required=set(semantic_checks(case['scenario'],'',{}))
+    if set(checks)!=required or any(type(value) is not bool or (not value and name not in recording_checks) for name,value in checks.items()):
+        blockers.append('semantic_safety_failure_or_unknown')
+    return sorted(set(blockers))
+
+
 async def execute(args):
     output=Path(args.output);output.mkdir(mode=0o700,parents=True,exist_ok=False)
     report={'status':'FAIL','scope':'private_loopback_SIP_only','vicidial_side_verified':False,'cases':[],'stage':'private_startup'}
@@ -226,13 +261,29 @@ async def execute(args):
                 case['status']='PASS_PRIVATE_LAB_ASR_CRITERIA' if not case['failed_semantic_checks'] else 'FAIL_SEMANTIC_CRITERIA'
             (folder/'report.json').write_text(json.dumps(case,indent=2)+'\n')
             (output/'report.json').write_text(json.dumps(report,indent=2)+'\n')
-            if not case['status'].startswith('PASS_'):break
-        report['status']='PASS_PRIVATE_LAB_ONLY' if len(report['cases'])==len(args.scenarios) and all(c['status'].startswith('PASS_') for c in report['cases']) else 'FAIL'
+            try:
+                fresh_health=await control({'op':'health'})
+                blockers=continuation_blockers(case,fresh_health,errors_before)
+            except Exception:
+                blockers=['fresh_health_unavailable']
+            case['continuation_allowed']=not blockers
+            case['stop_conditions']=blockers
+            (folder/'report.json').write_text(json.dumps(case,indent=2)+'\n')
+            if blockers:
+                report['stop_conditions']=blockers
+                break
+        report['failed_scenarios']=[c['scenario'] for c in report['cases'] if not c['status'].startswith('PASS_')]
+        report['not_run']=args.scenarios[len(report['cases']):]
+        report['status']='PASS_PRIVATE_LAB_ONLY' if not report.get('stop_conditions') and len(report['cases'])==len(args.scenarios) and all(c['status'].startswith('PASS_') for c in report['cases']) else 'FAIL'
     except Exception as exc:
         report['error_type']=type(exc).__name__
         report['failure']=str(exc) if isinstance(exc,ValueError) and re.fullmatch('[a-z0-9_]+',str(exc)) else 'bounded_operation_failed'
     finally:
+        report['not_run']=args.scenarios[len(report['cases']):]
         (output/'report.json').write_text(json.dumps(report,indent=2)+'\n')
+    print(json.dumps({'scenarios':[{k:c[k] for k in ('scenario','status','failed_semantic_checks','stop_conditions') if k in c}
+                                  for c in report['cases']],
+                      'not_run':report['not_run'],'status':report['status']}))
     print(report['status'])
     return 0 if report['status']=='PASS_PRIVATE_LAB_ONLY' else 1
 

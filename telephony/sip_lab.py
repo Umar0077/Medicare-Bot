@@ -63,6 +63,9 @@ class SIPLab:
             await original_event(payload)
             if payload.get('type')=='transcript' and payload.get('speaker')=='bot':
                 row['bot_text']=(row['bot_text']+[str(payload.get('text',''))[:2000]])[-32:]
+            if payload.get('type')=='terminal_response':
+                row['terminal_response']=(row['terminal_response']+[
+                    {k:payload[k] for k in ('phase','generation_id','signal')}])[-16:]
         transport.send_event=observe_conversation
         original_close = transport.close
         async def close_media():
@@ -115,7 +118,7 @@ class SIPLab:
         handle = secrets.token_hex(32)
         self.calls[handle] = {'identity': identity, 'caller': channel, 'closer': None, 'answered': set(),
             'bridges': {}, 'attempt': None, 'issued': False, 'dial_channel': None, 'expires': time.monotonic()+240}
-        self.calls[handle].update(guard_id=hashlib.sha256(ticket.encode()).hexdigest(),bot_text=[],guard_stopped=False)
+        self.calls[handle].update(guard_id=hashlib.sha256(ticket.encode()).hexdigest(),bot_text=[],guard_stopped=False,terminal_response=[])
         self.channel_map[channel] = handle
         # Persist a restart barrier before returning a credential. Removed only
         # after all independently observed caller terminations and media cleanup.
@@ -227,6 +230,7 @@ class SIPLab:
                 summary['guard_id']=row['guard_id']
                 summary['guard_stopped']=row['guard_stopped']
                 summary['bot_text']=row['bot_text']
+                summary['terminal_response']=row['terminal_response']
                 summary['suppression_persisted']=self.store.blocked(lease.participant)
                 summary['mode'] = 'isolated_sip_lab'
                 summary['handoff_evidence_scope'] = 'private_bot_pbx_bridge_only'

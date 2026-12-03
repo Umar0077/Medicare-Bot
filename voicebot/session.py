@@ -98,6 +98,7 @@ class ConversationSession:
         introduction_in_progress = False
         caller_only_audio = bool(getattr(transport, 'caller_only_audio', False))
         priority_stop_pending = False
+        priority_stop_revision = 0
 
         utterance_queue: asyncio.Queue[Optional[tuple[str, bool, float, int, str]]] = asyncio.Queue(maxsize=32)
         audio_queue: asyncio.Queue[tuple[Optional[bytes], float, Optional[float]]] = asyncio.Queue(maxsize=campaign.stt.max_audio_queue_chunks)
@@ -404,7 +405,8 @@ class ConversationSession:
                 try:
                     await active_speak_task
                 except asyncio.CancelledError:
-                    pass
+                    if asyncio.current_task().cancelling():
+                        raise
             is_bot_speaking = False
             active_audio_dispatched = False
             ctx.turn_phase = TurnPhase.WAITING_FOR_USER
@@ -553,13 +555,13 @@ class ConversationSession:
                         for pending_t in tail_tasks[idx - 1 :]:
                             if not pending_t.done():
                                 pending_t.cancel()
-                        return True
+                        return not caller_only_audio
                     res = await task
                     if gen_id != ctx.generation_id:
                         for pending_t in tail_tasks[idx:]:
                             if not pending_t.done():
                                 pending_t.cancel()
-                        return True
+                        return not caller_only_audio
                     if res.spoken_text:
                         spoken_parts.append(res.spoken_text)
                     if res.cached:
@@ -598,7 +600,7 @@ class ConversationSession:
                         if caller_only_audio:
                             await send_json({"type":"error", "message":"Telephone playback completion not confirmed"})
                             return False
-                return True
+                return (total_bytes > 0 and gen_id == ctx.generation_id and playback_done_event.is_set()) if caller_only_audio else True
             except asyncio.CancelledError:
                 was_cancelled = True
                 for pending_t in tail_tasks:
@@ -613,7 +615,7 @@ class ConversationSession:
                     await send_json({"type": "transcript", "speaker": "bot", "text": clean_bot_text})
                     await push_state(latency_ms=turn_ms)
                 await send_json({"type": "error", "message": last_error})
-                return dispatched_header
+                return False if caller_only_audio else dispatched_header
             finally:
                 had_dispatched = active_audio_dispatched
                 had_played = is_bot_speaking
@@ -1170,7 +1172,7 @@ class ConversationSession:
             await send_json({"type": "ctrl", "action": "listening"})
 
         async def receiver() -> None:
-            nonlocal priority_stop_pending, introduction_epoch
+            nonlocal priority_stop_pending, priority_stop_revision, introduction_epoch
             nonlocal initiation_mode, startup_ready_epoch, microphone_ready_epoch, introduction_in_progress
             nonlocal review_speech, review_text, review_revision
             nonlocal silence_timer_task, continuation_timer_task, speech_rate, stt_session
@@ -1477,6 +1479,7 @@ class ConversationSession:
                             cancel_needed = is_bot_speaking or active_audio_dispatched or pending_response_generating or introduction_in_progress
                             if stopping:
                                 priority_stop_pending = True
+                                priority_stop_revision += 1
                                 if initiation_mode == "bot_first":
                                     introduction_epoch = session_epoch  # Never relaunch after stop.
                                 if introduction_task and not introduction_task.done():
@@ -1702,7 +1705,7 @@ class ConversationSession:
                         ctx.touch()
                         speech_activity_active = True
                         ctx.turn_phase = TurnPhase.USER_SPEAKING
-                        if pending_response_generating and not is_bot_speaking:
+                        if pending_response_generating and not is_bot_speaking and not priority_stop_pending:
                             response_cancellation_reason = "neural_speech_before_playback"
                             pending_response_cancel_event.set()
                             if engine_task and not engine_task.done():
@@ -1797,6 +1800,7 @@ class ConversationSession:
                     continue
 
                 transaction_epoch = session_epoch
+                turn_stop_revision = priority_stop_revision
                 ctx_snap = _snapshot_ctx(ctx)
                 active_speech_end = last_speech_end if from_voice else None
                 active_browser_speech_end = last_browser_speech_end if from_voice else None
@@ -1864,6 +1868,10 @@ class ConversationSession:
                     # Emit user transcript immediately for text turns
                     await send_json({"type": "transcript", "speaker": "user", "text": utterance})
 
+                terminal_generation = ctx.generation_id + 1
+                if caller_only_audio and turn.signal in {"[DROP]", "[TRANSFER]"}:
+                    await send_json({"type":"terminal_response", "phase":"prepared",
+                                     "generation_id":terminal_generation, "signal":turn.signal})
                 # Synthesize first chunk & speak; if voice user continued before audio dispatched, abort & merge!
                 spoke = await start_speaking(
                     turn.response_text,
@@ -1874,6 +1882,9 @@ class ConversationSession:
                     utterance,
                 )
                 pending_response_generating = False
+                if caller_only_audio and turn.signal in {"[DROP]", "[TRANSFER]"}:
+                    await send_json({"type":"terminal_response", "phase":"completed" if spoke else "not_completed",
+                                     "generation_id":terminal_generation, "signal":turn.signal})
                 if transaction_epoch != session_epoch:
                     continue
 
@@ -1901,6 +1912,8 @@ class ConversationSession:
 
                 if turn.signal in {"[TRANSFER]", "[DROP]"}:
                     if caller_only_audio and not spoke:
+                        if turn.signal == "[DROP]" and priority_stop_revision > turn_stop_revision:
+                            continue  # A newer explicit stop (e.g. DNC) owns the final acknowledgment.
                         break  # No terminal delivery / handoff claim without completed playout.
                     await send_json(
                         {

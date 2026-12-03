@@ -107,8 +107,11 @@ class SimulationTransport:
             if failed: self.metrics.error('transcription_failure')
             return False
         if is_immediate_stop_or_optout(text):
+            cancelled_generation=self.playout.generation+1
             await self.lifecycle.withdraw(dnc=detect_global_intent(text)==CustomerIntent.DO_NOT_CALL)
-            self.playout.cancel(self.playout.generation+1)
+            # An integration withdrawal hook may already invalidate this audio.
+            # Do not outrun the shared session's next acknowledgment generation.
+            self.playout.cancel(cancelled_generation)
             # Discard pending speech/control inputs so withdrawal wins queue races.
             while not self.incoming.empty():
                 old=self.incoming.get_nowait()
