@@ -13,14 +13,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.verify_native_asterisk import configuration
 from telephony.asterisk_lab import CONFIRMED_MODULE_DIR, module_path
 
-EXTRA = ('res_sorcery_config','res_pjproject','res_rtp_asterisk','codec_ulaw','codec_alaw','chan_sip','app_dial','app_exec','res_agi')
+from telephony.sip_dependencies import EXTRA, PRELOAD, ORDER
 
 
 def module_configuration():
-    from telephony.asterisk_lab import MODULES
-    prerequisites = ('res_sorcery_config','res_pjproject')
-    return ('[modules]\nautoload=no\n'+''.join(f'preload={m}.so\n' for m in prerequisites)+
-            ''.join(f'load={m}.so\n' for m in (*MODULES,*EXTRA) if m not in prerequisites))
+    return ('[modules]\nautoload=no\n'+''.join(f'preload={m}.so\n' for m in PRELOAD)+
+            ''.join(f'load={m}.so\n' for m in ORDER if m not in PRELOAD))
 
 
 def generate(root, module_dir, python):
@@ -102,19 +100,9 @@ def main():
     args=p.parse_args()
     if sys.platform!='linux' or os.geteuid()==0:
         raise SystemExit('Dedicated non-root Linux account required')
-    from telephony.asterisk_lab import validate_modules
     module_dir = module_path(args.module_dir)
-    validate_modules(str(module_dir))
     from telephony.module_symbols import preflight_symbols
     preflight_symbols(module_dir)
-    for name in EXTRA:
-        file=Path(module_dir)/(name+'.so')
-        module_path(str(file))
-        if not file.is_file() or not os.access(file, os.R_OK):
-            raise SystemExit('Missing/unreadable private module: '+name)
-        result=subprocess.run(['ldd', str(file)], capture_output=True, text=True, timeout=5)
-        if result.returncode or 'not found' in result.stdout+result.stderr:
-            raise SystemExit('Unresolved private module dependency: '+name)
     for kind, ports in ((socket.SOCK_STREAM,(9025,15038)),
                         (socket.SOCK_DGRAM,(*range(15060,15064),*range(24000,24200)))):
         for port in ports:

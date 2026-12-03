@@ -1,6 +1,7 @@
 """Caller-owned retained PCM monitor for synthetic SIP lab calls only."""
 import asyncio
 import audioop
+import math
 from voicebot.config import STTConfig
 from voicebot.stt import create_deepgram_client
 from voicebot.turn_completion import is_immediate_stop_or_optout
@@ -18,16 +19,20 @@ class CallerGuard:
         await self.endpoint.hangup()
 
     async def result(self,result):
-        if not result.is_final or not result.meaningful or (result.confidence or 0)<.45:
+        if not result.is_final or not result.meaningful or not math.isfinite(result.confidence or 0) or not .45<=(result.confidence or 0)<=1:
             return
         self.events=(self.events+[{'text':result.text,'confidence':result.confidence}])[-32:]
         if not is_immediate_stop_or_optout(result.text):
             return  # This observer cannot grant consent or initiate a transfer.
-        status=await self.rpc({'op':'guard_status','ticket':self.ticket})
-        if status.get('return_issued') and status.get('handoff')!='verified':
-            response=await self.rpc({'op':'guard_stop','ticket':self.ticket,'text':result.text,'confidence':result.confidence})
-            if response.get('stop_required'):
-                await self.endpoint.hangup()  # Caller-owned BYE; no AMI write.
+        try:
+            status=await self.rpc({'op':'guard_status','ticket':self.ticket})
+            if status.get('return_issued'):
+                response=await self.rpc({'op':'guard_stop','ticket':self.ticket,'text':result.text,'confidence':result.confidence})
+                if response.get('stop_required'):
+                    await self.endpoint.hangup()  # Also stop if answer raced recognition.
+        except Exception:
+            self.failure='guard_control_failure'
+            await self.endpoint.hangup()
 
     async def start(self):
         if not await self.client.connect(): raise RuntimeError('guard_stt_not_connected')
@@ -53,4 +58,4 @@ class CallerGuard:
         self.endpoint.on_pcm=None
         if self.task:
             self.task.cancel(); await asyncio.gather(self.task,return_exceptions=True)
-        await self.client.close()
+        await asyncio.wait_for(self.client.close(),5)

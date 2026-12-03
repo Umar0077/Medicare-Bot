@@ -9,6 +9,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from telephony.module_symbols import preflight_symbols
 from telephony.asterisk_lab import CONFIRMED_MODULE_DIR,MODULES,StartupError
 from scripts.prepare_sip_lab import EXTRA,module_configuration
+from scripts.sip_lab_preflight import audit_configuration
 
 
 def main():
@@ -23,7 +24,12 @@ def main():
         root=Path(args.root).resolve()
         if not str(root).startswith('/var/lib/lisa-sip-lab/private-') or not (root/'sip.secret').is_file():
             raise ValueError('existing_private_lab_required')
-        report=preflight_symbols(args.module_dir)
+        # Collect configuration blockers even when ELF closure also fails.
+        from telephony.module_symbols import audit_symbols
+        report=audit_symbols(args.module_dir)
+        report['configuration']=audit_configuration(root,args.module_dir,sys.executable,True)
+        if report['blockers'] or report['configuration']['blockers']:
+            raise StartupError('comprehensive_repair_preflight_failed')
         if Path(args.output).exists():
             raise ValueError('fresh_report_required')
         files=[]
@@ -49,24 +55,35 @@ def main():
         if args.apply:
             backup=root/('module-backup-'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ'))
             backup.mkdir(mode=0o700)
+            report['backup_directory']=backup.name
             for path,text in files:
                 if path.exists():
                     saved=backup/(path.parent.name+'-'+path.name)
                     saved.write_bytes(path.read_bytes())
                     saved.chmod(0o600)
-            for path,text in files:
-                temporary=path.with_name(path.name+'.new')
-                with temporary.open('x') as stream:
-                    temporary.chmod(0o600)
-                    stream.write(text)
-                temporary.replace(path)
-            report['backup_directory']=backup.name
+            staged=[]
+            try:
+                for path,text in files:
+                    temporary=path.with_name(path.name+'.new')
+                    with temporary.open('x') as stream:
+                        temporary.chmod(0o600)
+                        stream.write(text)
+                    staged.append((temporary,path))
+                for temporary,path in staged:temporary.replace(path)
+            except Exception:
+                for temporary,path in staged:
+                    saved=backup/(path.parent.name+'-'+path.name)
+                    if saved.exists():path.write_bytes(saved.read_bytes());path.chmod(0o600)
+                    else:path.unlink(missing_ok=True)
+                    temporary.unlink(missing_ok=True)
+                report['configuration_rollback_attempted']=True
+                raise
         report['files_updated']=args.apply
         report['private_restart_required']=args.apply
         report['production_actions']=False
     except Exception as exc:
-        report={'status':'FAIL_PREFLIGHT','error_type':type(exc).__name__,
-                'details':exc.details if isinstance(exc,StartupError) else {'reason':str(exc) if isinstance(exc,ValueError) else 'inspection_failed'}}
+        report.update(status='FAIL_PREFLIGHT',error_type=type(exc).__name__,
+                details=exc.details if isinstance(exc,StartupError) else {'reason':str(exc) if isinstance(exc,ValueError) else 'inspection_failed'})
     with Path(args.output).open('x') as f:
         json.dump(report,f,indent=2)
     print(report['status'])

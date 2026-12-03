@@ -36,6 +36,13 @@ def digest_response(user,secret,method,uri,fields):
     return md5(':'.join([ha1,fields['nonce'],ha2]))
 
 
+def authorization(fields):
+    # RFC digest token fields must not be emitted as quoted strings.
+    keys=('username','realm','nonce','uri','response','algorithm','opaque','qop','nc','cnonce')
+    return 'Digest '+','.join(k+'='+ (fields[k] if k in {'algorithm','qop','nc'} else '"'+fields[k]+'"')
+                             for k in keys if k in fields)
+
+
 def parse(data):
     if len(data)>16384 or b'\r\n\r\n' not in data:
         raise ValueError('invalid_sip_size_or_framing')
@@ -77,6 +84,11 @@ def contact_target(value):
     return match[1]
 
 
+def tag(value):
+    match=re.search(r';tag=([^;\s>]+)',value)
+    return match[1] if match else None
+
+
 class Receiver(asyncio.DatagramProtocol):
     def __init__(self,callback): self.callback=callback;self.closed=asyncio.Event()
     def datagram_received(self,data,address): self.callback(data,address)
@@ -107,6 +119,8 @@ class SyntheticEndpoint:
         self.acked=False; self.last_response=None; self.last_invite_key=None
         self.timeline=[]; self.started=time.monotonic(); self.on_pcm=None
         self.target=None
+        self.pending_invite=None; self.invite_final=False; self.bye_acknowledged=False
+        self.failure=None; self.hangup_lock=asyncio.Lock()
 
     def mark(self,event): self.timeline.append({'event':event,'seconds':round(time.monotonic()-self.started,3)})
 
@@ -148,6 +162,8 @@ class SyntheticEndpoint:
             msg=parse(data); first,h,body=msg
             if first.startswith('SIP/2.0 '):
                 if h.get('call-id')==self.call_id and self.connected.is_set() and first.startswith('SIP/2.0 200') and h.get('cseq','').endswith(' INVITE'):
+                    if self.role!='caller' or not self.pending_invite or h['cseq']!=f'{self.pending_invite[2]} INVITE' or tag(h['to'])!=tag(self.dialog['to']):
+                        raise ValueError('unmatched_invite_response')
                     self.request('ACK',self.target,cseq=int(h['cseq'].split()[0]))
                     return
                 if h.get('call-id')==self.call_id and not self.responses.full(): self.responses.put_nowait(msg)
@@ -155,11 +171,11 @@ class SyntheticEndpoint:
             method,uri,_=first.split(' ')
             if method=='OPTIONS': self.reply(msg,200,'OK'); return
             if method=='INVITE' and self.role=='closer':
-                key=(h['call-id'],h['cseq'])
+                key=(h['call-id'],h['cseq'],h['via'])
                 if key==self.last_invite_key and self.last_response:
                     self.sip.sendto(self.last_response,self.proxy); return
                 fields=digest_fields(h['authorization']) if 'authorization' in h else None
-                valid=fields and fields.get('realm')=='LISA_PRIVATE_LAB' and fields.get('nonce')==self.nonce and fields.get('uri')==uri
+                valid=fields and fields.get('username')=='LAB_CLOSER' and fields.get('realm')=='LISA_PRIVATE_LAB' and fields.get('nonce')==self.nonce and fields.get('uri')==uri
                 valid=valid and secrets.compare_digest(fields.get('response',''),digest_response(fields['username'],self.secret,'INVITE',uri,fields))
                 if not valid:
                     self.challenges+=1
@@ -177,12 +193,19 @@ class SyntheticEndpoint:
                 self.answer_task=asyncio.create_task(self.answer())
                 return
             if h.get('call-id')!=self.call_id: raise ValueError('unmatched_dialog')
-            if method=='ACK': self.acked=True; return
+            if method=='ACK':
+                if not self.invite or h['cseq'].split()[0]!=self.invite[1]['cseq'].split()[0] or ';tag='+self.tag not in h['to']:
+                    raise ValueError('unmatched_ack')
+                self.acked=True; return
             if method=='CANCEL' and self.invite and not self.connected.is_set():
-                self.reply(msg,200,'OK'); self.reply(self.invite,487,'Request Terminated')
+                if h['cseq'].split()[0]!=self.invite[1]['cseq'].split()[0] or h['via']!=self.invite[1]['via']:
+                    raise ValueError('unmatched_cancel')
+                self.reply(msg,200,'OK'); self.last_response=self.reply(self.invite,487,'Request Terminated')
                 if self.answer_task: self.answer_task.cancel()
                 self.ended.set(); self.mark('cancel_received'); return
             if method=='BYE':
+                if not self.dialog or tag(h['from'])!=tag(self.dialog['to']) or tag(h['to'])!=tag(self.dialog['from']) or not re.fullmatch(r'\d+ BYE',h['cseq']):
+                    raise ValueError('unmatched_bye')
                 self.reply(msg,200,'OK'); self.ended.set(); self.mark('bye_received'); return
         except (ValueError,KeyError,UnicodeError): self.rejected+=1
 
@@ -196,13 +219,22 @@ class SyntheticEndpoint:
             await asyncio.sleep(.5)
             if self.acked or self.ended.is_set(): return
             self.sip.sendto(self.last_response,self.proxy)
-        self.ended.set(); self.mark('ack_timeout')
+        self.failure='ack_timeout'
+        await self.hangup(); self.mark('ack_timeout')
 
     async def invite_call(self,ticket):
+        try:
+            await self._invite_call(ticket)
+        except BaseException:
+            await self.hangup()
+            raise
+
+    async def _invite_call(self,ticket):
         if self.role!='caller' or not re.fullmatch('[a-f0-9]{64}',ticket): raise ValueError('admission_ticket_required')
         uri='sip:79791@127.0.0.1:15061'
         extra={'X-Lisa-Ticket':ticket}; branch='z9hG4bK'+secrets.token_hex(8)
         wire=self.request('INVITE',uri,body=sdp(self.rtp_port),extra=extra,branch=branch)
+        self.pending_invite=(uri,branch,self.cseq)
         async with asyncio.timeout(25):
             while not self.ended.is_set():
                 try: msg=await asyncio.wait_for(self.responses.get(),1)
@@ -211,7 +243,10 @@ class SyntheticEndpoint:
                 first,h,body=msg
                 if h.get('cseq')!=f'{self.cseq} INVITE': continue
                 code=int(first.split()[1])
-                if code<200: continue
+                if code<200:
+                    if code>100:self.dialog={'from':h['from'],'to':h['to']}
+                    continue
+                self.invite_final=True
                 self.dialog={'from':h['from'],'to':h['to']}
                 self.request('ACK',contact_target(h['contact']) if code==200 else uri,cseq=self.cseq,branch=branch if code>=300 else None)
                 if code in (401,407):
@@ -223,14 +258,15 @@ class SyntheticEndpoint:
                         fields.update(qop='auth',nc='00000001',cnonce=secrets.token_hex(8))
                     fields.update(username=self.user,uri=uri)
                     fields['response']=digest_response(self.user,self.secret,'INVITE',uri,fields)
-                    extra['Authorization' if code==401 else 'Proxy-Authorization']='Digest '+','.join(f'{k}="{v}"' for k,v in fields.items())
+                    extra['Authorization' if code==401 else 'Proxy-Authorization']=authorization(fields)
                     self.cseq+=1; self.dialog=None; branch='z9hG4bK'+secrets.token_hex(8)
                     wire=self.request('INVITE',uri,body=sdp(self.rtp_port),extra=extra,branch=branch)
+                    self.pending_invite=(uri,branch,self.cseq);self.invite_final=False
                     continue
                 if code!=200: raise ValueError('caller_invite_rejected_'+str(code))
-                self.remote=media_address(body,self.allowed_rtp)
                 self.target=contact_target(h['contact'])
                 self.connected.set(); self.mark('answered')
+                self.remote=media_address(body,self.allowed_rtp)
                 self.tx_task=asyncio.create_task(self.transmit())
                 return
         raise ValueError('caller_disconnected_before_answer')
@@ -243,6 +279,7 @@ class SyntheticEndpoint:
             if data[0]&16:
                 if len(data)<offset+4: raise ValueError()
                 offset+=4+4*struct.unpack('!H',data[offset+2:offset+4])[0]
+            if data[0]&32 and not 0<data[-1]<=len(data)-offset:raise ValueError('invalid_rtp_padding')
             end=len(data)-(data[-1] if data[0]&32 else 0)
             if not offset<end or end-offset>1600: raise ValueError()
             if self.rx_ssrc is not None and ssrc!=self.rx_ssrc: raise ValueError()
@@ -263,7 +300,8 @@ class SyntheticEndpoint:
             self.rtp.sendto(wire,self.remote)
             telephone_pcm=audioop.ulaw2lin(payload,2)
             self.sent.extend(telephone_pcm); self.tx_packets+=1
-            if len(self.sent)>8000*2*300: self.ended.set(); break
+            if len(self.sent)>8000*2*300:
+                self.failure='call_duration_bound';await self.hangup();break
             if self.on_pcm: await self.on_pcm(telephone_pcm)
             self.sequence=(self.sequence+1)%65536; self.timestamp=(self.timestamp+160)%2**32
             deadline+=.02
@@ -273,19 +311,48 @@ class SyntheticEndpoint:
 
     async def say(self,pcm):
         if len(pcm)>8000*2*25 or len(pcm)%2: raise ValueError('speech_bound')
-        for start in range(0,len(pcm),320): await self.audio.put(pcm[start:start+320].ljust(320,b'\0'))
-        while not self.audio.empty() and not self.ended.is_set(): await asyncio.sleep(.02)
+        if not self.connected.is_set() or self.ended.is_set():raise ValueError('speech_without_live_dialog')
+        async with asyncio.timeout(27):
+            for start in range(0,len(pcm),320): await self.audio.put(pcm[start:start+320].ljust(320,b'\0'))
+            while not self.audio.empty() and not self.ended.is_set():
+                if self.tx_task and self.tx_task.done():raise ValueError('rtp_sender_stopped')
+                await asyncio.sleep(.02)
 
     async def hangup(self):
+        async with self.hangup_lock:
+            await self._hangup()
+
+    async def _hangup(self):
+        if not self.connected.is_set() and self.pending_invite and not self.invite_final and not self.ended.is_set():
+            uri,branch,sequence=self.pending_invite
+            dialog=self.dialog;self.dialog=None
+            self.request('CANCEL',uri,branch=branch,cseq=sequence)
+            self.dialog=dialog
+            self.mark('cancel_sent')
+            # Receive final INVITE response; ACK even if answer races CANCEL.
+            try:
+                async with asyncio.timeout(2):
+                    while True:
+                        first,h,body=await self.responses.get()
+                        if h.get('cseq')!=f'{sequence} INVITE' or int(first.split()[1])<200:continue
+                        self.dialog={'from':h['from'],'to':h['to']}
+                        if first.startswith('SIP/2.0 200'):
+                            self.target=contact_target(h['contact']);self.connected.set()
+                            self.request('ACK',self.target,cseq=sequence)
+                        else:self.request('ACK',uri,branch=branch,cseq=sequence)
+                        break
+            except TimeoutError:self.failure='cancel_completion_unverified'
         if self.connected.is_set() and not self.ended.is_set():
             self.cseq+=1
             wire=self.request('BYE',self.target)
             for _ in range(3):
                 try:
                     msg=await asyncio.wait_for(self.responses.get(),.5)
-                    if msg[1].get('cseq')==f'{self.cseq} BYE' and msg[0].startswith('SIP/2.0 200'): break
+                    if msg[1].get('cseq')==f'{self.cseq} BYE' and msg[0].startswith('SIP/2.0 200'):
+                        self.bye_acknowledged=True;break
                 except TimeoutError: self.sip.sendto(wire,self.proxy)
             self.mark('bye_sent')
+            if not self.bye_acknowledged:self.failure='bye_completion_unverified'
         self.ended.set()
 
     def save(self,path):
@@ -294,7 +361,8 @@ class SyntheticEndpoint:
                 stream.setnchannels(1);stream.setsampwidth(2);stream.setframerate(8000);stream.writeframes(pcm)
 
     async def close(self):
-        await self.hangup()
+        try:await self.hangup()
+        except Exception:self.failure='endpoint_hangup_failure'
         for task in (self.answer_task,self.tx_task):
             if task: task.cancel()
         await asyncio.gather(*(t for t in (self.answer_task,self.tx_task) if t),return_exceptions=True)

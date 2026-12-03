@@ -13,11 +13,13 @@ def rpc(request, path=None):
         client.connect(path or os.environ.get('LISA_SIP_CONTROL', '/run/lisa-sip-lab/control.sock'))
         client.sendall(json.dumps(request).encode()+b'\n')
         data = b''
-        while not data.endswith(b'\n') and len(data)<8192:
-            chunk = client.recv(8192-len(data))
+        while not data.endswith(b'\n') and len(data)<524288:
+            chunk = client.recv(min(65536,524288-len(data)))
             if not chunk:
                 break
             data += chunk
+    if not data.endswith(b'\n'):
+        raise ValueError('control_reply_incomplete_or_oversized')
     reply = json.loads(data)
     if 'error' in reply:
         raise ValueError('admission_rejected')

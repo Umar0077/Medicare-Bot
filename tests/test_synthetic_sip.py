@@ -70,7 +70,7 @@ class Proxy(asyncio.DatagramProtocol):
         if address[1] in (25062,25063):self.rtp.sendto(data,('127.0.0.1',25063 if address[1]==25062 else 25062))
 
 
-class EndpointTests(unittest.IsolatedAsyncioTestCase):
+class EndpointFixture(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.proxy=Proxy();loop=asyncio.get_running_loop()
         self.sip,_=await loop.create_datagram_endpoint(lambda:self.proxy,local_addr=('127.0.0.1',15061))
@@ -81,6 +81,9 @@ class EndpointTests(unittest.IsolatedAsyncioTestCase):
     async def asyncTearDown(self):
         await self.caller.close();await self.closer.close();self.sip.abort();self.rtp.abort()
         await asyncio.wait_for(self.proxy.closed.wait(),2);await asyncio.wait_for(self.rtp_protocol.closed.wait(),2)
+
+
+class EndpointTests(EndpointFixture):
     async def test_digest_invite_two_way_pcmu_and_bye(self):
         await self.caller.invite_call('d'*64)
         self.assertTrue(self.proxy.authorized)
@@ -151,7 +154,8 @@ class StartupEvidenceTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaisesRegex(ValueError,'required_private_module_not_running:res_rtp_asterisk'):
                     await check(root,report)
             self.assertEqual(report['failed_stage'],'bot_module_res_rtp_asterisk')
-            self.assertFalse(report['instances']['bot']['module_checks'][-1]['running'])
+            for role in ('bot','return'):
+                self.assertFalse(next(x for x in report['instances'][role]['module_checks'] if x['module']=='res_rtp_asterisk')['running'])
 
 
 if __name__=='__main__':unittest.main()

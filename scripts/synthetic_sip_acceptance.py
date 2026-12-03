@@ -63,9 +63,15 @@ async def execute(args):
         if not key: raise ValueError('empty_provider_credential')
         report['stage']='private_startup'
         report['startup']=await check(Path(args.root))
-        health=await control({'op':'health'})
-        if not health.get('ami_ready') or health.get('calls') or health.get('reconciliation_required') or health.get('port')!=9025:
-            raise ValueError('private_gateway_not_idle_and_ready')
+        async with asyncio.timeout(15):
+            while True:
+                try:health=await control({'op':'health'})
+                except (FileNotFoundError,ConnectionRefusedError):
+                    await asyncio.sleep(.1);continue
+                if health.get('calls') or health.get('reconciliation_required') or health.get('pending_enrollments') or health.get('port')!=9025:
+                    raise ValueError('private_gateway_not_idle_and_ready')
+                if health.get('ami_ready'):break
+                await asyncio.sleep(.1)
         report['stage']='synthetic_speech_preparation'
         audio={name:await speech(text) for name,text in PHRASES.items()}
         secret=(Path(args.root)/'sip.secret').read_text().strip()
@@ -131,13 +137,17 @@ async def execute(args):
                 case['call']=final['report']
                 if scenario in {'refusal','optout','withdraw_ringing'} and closer.connected.is_set():
                     raise ValueError('unexpected_closer_connection')
+                if scenario=='handoff' and not closer.acked:
+                    raise ValueError('closer_ack_missing')
                 if scenario=='withdraw_ringing' and not case['call'].get('guard_stopped'):
                     raise ValueError('no_retained_media_withdrawal_evidence')
                 health=await control({'op':'health'})
-                if health['calls'] or health['active_sessions'] or any(health['capacity'].values()) or health['reconciliation_required']:
+                if health['calls'] or health['admissions'] or health['active_sessions'] or any(health['capacity'].values()) or health['reconciliation_required']:
                     raise ValueError('private_resources_not_released')
                 if health['errors']!=errors_before:raise ValueError('gateway_reported_session_error')
                 if scenario in {'optout','withdraw_ringing'}:
+                    if not case['call'].get('suppression_persisted'):
+                        raise ValueError('durable_suppression_not_verified')
                     try:
                         await control({'op':'enroll','participant':participant,'agent':'SIM_RA_A','mode':'user_first'})
                     except ValueError: case['suppression_reentry']='REJECTED'
@@ -152,11 +162,28 @@ async def execute(args):
                 if any(isinstance(result,BaseException) for result in cleanup):
                     case['status']='FAIL_CLEANUP'
                     case['cleanup_errors']=[type(result).__name__ for result in cleanup if isinstance(result,BaseException)]
+                if caller.failure or closer.failure or (guard and guard.failure):
+                    case['status']='FAIL_ENDPOINT_OR_GUARD'
+                    case['endpoint_failures']=[x for x in (caller.failure,closer.failure,guard.failure if guard else None) if x]
+                if ticket:
+                    try:await control({'op':'revoke_unused','ticket':ticket})
+                    except Exception:case['status']='FAIL_ADMISSION_CLEANUP'
                 caller.save(folder/'caller');closer.save(folder/'closer')
                 case.update(caller_packets=caller.rx_packets,closer_packets=closer.rx_packets,
                             caller_timeline=caller.timeline,closer_timeline=closer.timeline,
                             retained_guard_finals=guard.events if guard else [])
+                try:
+                    async with asyncio.timeout(10):
+                        while True:
+                            final_health=await control({'op':'health'})
+                            case['final_cleanup']={k:final_health[k] for k in ('calls','admissions','active_sessions','capacity','pending_enrollments','reconciliation_required','errors')}
+                            if not final_health['calls'] and not final_health['admissions'] and not final_health['active_sessions'] and not any(final_health['capacity'].values()) and not final_health['pending_enrollments']:break
+                            await asyncio.sleep(.1)
+                    if final_health['reconciliation_required']:raise ValueError('cleanup_hold')
+                except Exception:case['status']='FAIL_FINAL_RESOURCE_CLEANUP'
             if case['status'].startswith('PRIVATE_PROTOCOL_PASS'):
+                # Persist protocol evidence before any remote transcription can fail.
+                (folder/'report.json').write_text(json.dumps(case,indent=2)+'\n')
                 case['stage']='recording_semantic_verification'
                 caller_asr=await asyncio.to_thread(transcribe,folder/'caller-received.wav',key)
                 case['caller_received_asr']=caller_asr

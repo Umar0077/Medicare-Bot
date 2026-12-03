@@ -131,7 +131,11 @@ sudo systemctl show medicare-telephone-gateway.service -p ActiveState -p NRestar
 
 ## Controlled SIP acceptance
 
-**Runtime correction and automated acceptance:** use [runtime-fix.md](runtime-fix.md)
+**Current consolidated procedure:** use [comprehensive-audit.md](comprehensive-audit.md)
+for the ce16faf dependency/configuration/endpoint audit and single repair/start/test/stop command.
+It supersedes the earlier runtime-fix commands and external-softphone instructions below.
+
+**Earlier runtime correction:** [runtime-fix.md](runtime-fix.md)
 for the confirmed PJPROJECT/RTP dependency failure and the self-contained Python
 caller/closer. That runbook supersedes the external-softphone requirement below.
 It also supplies retained caller-side speech monitoring for synthetic ringing-time

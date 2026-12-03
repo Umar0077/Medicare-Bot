@@ -227,6 +227,7 @@ class SIPLab:
                 summary['guard_id']=row['guard_id']
                 summary['guard_stopped']=row['guard_stopped']
                 summary['bot_text']=row['bot_text']
+                summary['suppression_persisted']=self.store.blocked(lease.participant)
                 summary['mode'] = 'isolated_sip_lab'
                 summary['handoff_evidence_scope'] = 'private_bot_pbx_bridge_only'
                 summary['evidence'] = 'private_asterisk_ami' if self.observer_ready else 'observer_unavailable'
@@ -273,10 +274,14 @@ class SIPLab:
             self.expire()
             return {**self.gateway.health(), 'integration': 'isolated_sip_only', 'ami_ready': self.observer_ready,
                 'call_control': 'local_sip_intents_no_remote_writer',
-                'reconciliation_required': self.hold.exists(), 'calls': len(self.calls), 'reports': self.reports,
+                'reconciliation_required': self.hold.exists(), 'calls': len(self.calls),
+                'pending_enrollments':len(self.enrollments),
+                'reports':[{k:v for k,v in r.items() if k not in {'bot_text','guard_id'}} for r in self.reports],
                 'http_required_for_reception': False, 'production_control_enabled': False}
         if op == 'enroll' and set(request)=={'op','participant','agent','mode'}:
             return self.enroll(request['participant'], request['agent'], request['mode'])
+        if op=='revoke_unused' and set(request)=={'op','ticket'}:
+            return {'revoked':self.enrollments.pop(request['ticket'],None) is not None}
         if op == 'claim' and set(request)=={'op','ticket','uniqueid'}:
             return self.claim(request['ticket'], request['uniqueid'])
         if op == 'route' and set(request)=={'op','handle','uniqueid'}:

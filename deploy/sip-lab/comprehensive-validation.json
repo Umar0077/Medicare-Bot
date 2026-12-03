@@ -1,0 +1,26 @@
+{
+  "baseline": "ce16faf",
+  "python_tests_run": 66,
+  "passed": 65,
+  "skipped": 1,
+  "failures": 0,
+  "errors": 0,
+  "seconds": 23.281,
+  "suites": [
+    "test_sip_comprehensive",
+    "test_synthetic_sip",
+    "test_sip_lab",
+    "test_internal_vicidial_integration",
+    "test_internal_gateway",
+    "test_telephone_semantics",
+    "test_session_transport_parity"
+  ],
+  "javascript_suites_passed": 6,
+  "browser_parity_tests_included": 6,
+  "native_asterisk_executed": false,
+  "native_environment": "Docker Linux daemon unavailable; WSL enumeration unavailable/hung and cancelled",
+  "speech_provider_execution": false,
+  "actual_vicidial_verified": false,
+  "production_modified": false,
+  "local_transport": "real loopback UDP with explicitly emulated PBX; fictional callbacks for conversation tests"
+}
