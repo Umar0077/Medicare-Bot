@@ -1,0 +1,2 @@
+{"baseline":"a41ca41","python_tests_run":57,"python_passed":56,"python_skipped_linux_socket":1,"python_seconds":18.047,"javascript_suites_passed":6,"browser_parity_tests_included":6,"transport_executed":"real loopback UDP SIP digest/PCMU with emulated PBX","native_asterisk_executed":false,"real_speech_provider_execution":false,"actual_vicidial_verified":false,"production_modified":false,"ringing_withdrawal_scope":"caller-owned synthetic endpoint retained PCM; real VICIdial media retention remains unresolved"}
+

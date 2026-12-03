@@ -131,6 +131,12 @@ sudo systemctl show medicare-telephone-gateway.service -p ActiveState -p NRestar
 
 ## Controlled SIP acceptance
 
+**Runtime correction and automated acceptance:** use [runtime-fix.md](runtime-fix.md)
+for the confirmed PJPROJECT/RTP dependency failure and the self-contained Python
+caller/closer. That runbook supersedes the external-softphone requirement below.
+It also supplies retained caller-side speech monitoring for synthetic ringing-time
+withdrawal; real VICIdial retained-media integration remains unverified.
+
 Use two existing local test SIP endpoints on the isolated host (no installation performed here): caller binds UDP 127.0.0.1:15062, identity/auth user `LAB_PARTICIPANT`; closer binds UDP 127.0.0.1:15063, identity/auth user `LAB_CLOSER`. Both use the generated `sip.secret`, proxy 127.0.0.1:15061, ulaw/alaw, no registration required, no STUN/NAT/public listener. Keep credentials and SIP traces private. Endpoint support for a custom INVITE header is required; do not replace it with Caller-ID authentication.
 
 ```bash

@@ -13,7 +13,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.verify_native_asterisk import configuration
 from telephony.asterisk_lab import CONFIRMED_MODULE_DIR, module_path
 
-EXTRA = ('res_rtp_asterisk','codec_ulaw','codec_alaw','chan_sip','app_dial','app_exec','res_agi')
+EXTRA = ('res_sorcery_config','res_pjproject','res_rtp_asterisk','codec_ulaw','codec_alaw','chan_sip','app_dial','app_exec','res_agi')
+
+
+def module_configuration():
+    from telephony.asterisk_lab import MODULES
+    prerequisites = ('res_sorcery_config','res_pjproject')
+    return ('[modules]\nautoload=no\n'+''.join(f'preload={m}.so\n' for m in prerequisites)+
+            ''.join(f'load={m}.so\n' for m in (*MODULES,*EXTRA) if m not in prerequisites))
 
 
 def generate(root, module_dir, python):
@@ -30,8 +37,9 @@ def generate(root, module_dir, python):
         folder.mkdir(mode=0o700)
         (folder/'recordings').mkdir(mode=0o700)
         configuration(folder, SimpleNamespace(identity=SimpleNamespace(media_id=uuid4())), 9025, module_dir)
-        with (folder/'modules.conf').open('a') as stream:
-            stream.write(''.join(f'load={name}.so\n' for name in EXTRA))
+        (folder/'modules.conf').write_text(module_configuration())
+        (folder/'pjproject.conf').write_text('[log_mappings]\ntype=log_mappings\n')
+        (folder/'sorcery.conf').write_text('[res_pjproject]\nlog_mappings=config,pjproject.conf,criteria=type=log_mappings\n')
         (folder/'rtp.conf').write_text(f'[general]\nrtpstart={24000 if role=="bot" else 24100}\nrtpend={24099 if role=="bot" else 24199}\nstrictrtp=yes\n')
         (folder/'logger.conf').write_text('[logfiles]\nconsole => warning,error\n')
         (folder/'sip.conf').write_text('[general]\nbindaddr=127.0.0.1\nbindport='+str(port)+'\n'
@@ -97,6 +105,8 @@ def main():
     from telephony.asterisk_lab import validate_modules
     module_dir = module_path(args.module_dir)
     validate_modules(str(module_dir))
+    from telephony.module_symbols import preflight_symbols
+    preflight_symbols(module_dir)
     for name in EXTRA:
         file=Path(module_dir)/(name+'.so')
         module_path(str(file))

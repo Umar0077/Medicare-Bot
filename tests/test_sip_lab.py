@@ -43,6 +43,7 @@ class SIPLabTests(unittest.IsolatedAsyncioTestCase):
 
     async def call(self):
         ticket=self.lab.enroll('SIM_PARTICIPANT','SIM_RA_A')['ticket']
+        self.ticket=ticket
         claim=self.lab.claim(ticket,'1700000000.1')
         reader,self.writer=await asyncio.open_connection('127.0.0.1',self.lab.gateway.port)
         self.writer.write(encode(Frame(1,UUID(claim['media_uuid']).bytes)))
@@ -115,6 +116,18 @@ class SIPLabTests(unittest.IsolatedAsyncioTestCase):
         await transport.submit_transcript('Do not call me again.')
         self.assertTrue(self.lab.store.blocked('SIM_PARTICIPANT'))
         self.assertEqual(await self.lab.route(claim['handle'],'1700000000.1'),{'route':'DENY'})
+
+    async def test_retained_guard_cannot_grant_consent_and_persists_optout(self):
+        _,transport,_=await self.call()
+        with self.assertRaises(ValueError):
+            await self.lab.dispatch({'op':'guard_stop','ticket':self.ticket,'text':'Yes','confidence':.99})
+        with self.assertRaises(ValueError):
+            await self.lab.dispatch({'op':'guard_status','ticket':'e'*64})
+        reply=await self.lab.dispatch({'op':'guard_stop','ticket':self.ticket,'text':'Do not call me again.','confidence':.99})
+        self.assertTrue(reply['stop_required'])
+        self.assertFalse(reply['positive_consent_allowed'])
+        self.assertTrue(self.lab.store.blocked('SIM_PARTICIPANT'))
+        self.assertFalse(transport.lifecycle.record.consent)
 
     async def test_ticket_replay_wrong_owner_and_restart_barrier(self):
         ticket=self.lab.enroll('SIM_PARTICIPANT','SIM_RA_A')['ticket']

@@ -14,6 +14,7 @@ import secrets
 import socket
 import struct
 import time
+import math
 from dataclasses import replace
 from uuid import UUID
 
@@ -56,6 +57,13 @@ class SIPLab:
         # guessed VICIdial HTTP stage/status/value fields.
         local_intents = SimulatedCallControl()
         transport.lifecycle.control = local_intents
+        row=next(row for row in self.calls.values() if row['identity']==transport.identity)
+        original_event=transport.send_event
+        async def observe_conversation(payload):
+            await original_event(payload)
+            if payload.get('type')=='transcript' and payload.get('speaker')=='bot':
+                row['bot_text']=(row['bot_text']+[str(payload.get('text',''))[:2000]])[-32:]
+        transport.send_event=observe_conversation
         original_close = transport.close
         async def close_media():
             if transport.closed:
@@ -107,6 +115,7 @@ class SIPLab:
         handle = secrets.token_hex(32)
         self.calls[handle] = {'identity': identity, 'caller': channel, 'closer': None, 'answered': set(),
             'bridges': {}, 'attempt': None, 'issued': False, 'dial_channel': None, 'expires': time.monotonic()+240}
+        self.calls[handle].update(guard_id=hashlib.sha256(ticket.encode()).hexdigest(),bot_text=[],guard_stopped=False)
         self.channel_map[channel] = handle
         # Persist a restart barrier before returning a credential. Removed only
         # after all independently observed caller terminations and media cleanup.
@@ -215,6 +224,9 @@ class SIPLab:
             if media_done and (lease.terminal or row['expires'] <= now):
                 summary = self.integration.summary(lease.identity.internal_id)
                 summary['caller_alias'] = row['caller']
+                summary['guard_id']=row['guard_id']
+                summary['guard_stopped']=row['guard_stopped']
+                summary['bot_text']=row['bot_text']
                 summary['mode'] = 'isolated_sip_lab'
                 summary['handoff_evidence_scope'] = 'private_bot_pbx_bridge_only'
                 summary['evidence'] = 'private_asterisk_ami' if self.observer_ready else 'observer_unavailable'
@@ -229,6 +241,34 @@ class SIPLab:
 
     async def dispatch(self, request):
         op = request.get('op')
+        if op in {'guard_status','guard_stop'}:
+            expected={'op','ticket'} if op=='guard_status' else {'op','ticket','text','confidence'}
+            if set(request)!=expected or not re.fullmatch('[a-f0-9]{64}',request['ticket']):
+                raise ValueError('invalid_guard_request')
+            key=hashlib.sha256(request['ticket'].encode()).hexdigest()
+            row=next((x for x in self.calls.values() if x['guard_id']==key),None)
+            if row is None:
+                prior=next((x for x in self.reports if x.get('guard_id')==key),None)
+                if op=='guard_status' and prior: return {'finished':True,'report':prior}
+                raise ValueError('guard_call_not_owned')
+            lease=self.integration.leases[row['identity'].internal_id]
+            if op=='guard_stop':
+                from voicebot.turn_completion import is_immediate_stop_or_optout
+                from voicebot.nlu import detect_global_intent
+                from voicebot.models import CustomerIntent
+                text=request['text']; confidence=request['confidence']
+                if (not isinstance(text,str) or len(text)>1000 or not isinstance(confidence,(float,int)) or
+                    not math.isfinite(confidence) or not .45<=confidence<=1 or not is_immediate_stop_or_optout(text) or not lease.lifecycle):
+                    raise ValueError('explicit_guard_stop_required')
+                await lease.lifecycle.withdraw(dnc=detect_global_intent(text)==CustomerIntent.DO_NOT_CALL)
+                row['guard_stopped']=True
+                return {'stop_required':True,'positive_consent_allowed':False}
+            transport=lease.transport
+            return {'finished':False,'ready':bool(transport and transport.providers_ready and transport.models_ready),
+                    'completed':transport.completion_received if transport else 0,
+                    'listening':bool(transport and transport.ended_generation is not None and transport.listening_generation==transport.ended_generation),
+                    'return_issued':row['issued'],'bot_text':row['bot_text'],
+                    'handoff':lease.lifecycle.record.handoff.value if lease.lifecycle else 'not_requested'}
         if op == 'health' and set(request)=={'op'}:
             self.expire()
             return {**self.gateway.health(), 'integration': 'isolated_sip_only', 'ami_ready': self.observer_ready,
