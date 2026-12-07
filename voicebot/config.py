@@ -158,7 +158,7 @@ class CampaignConfig:
     company_name: str = "Low Insurance Cost Medicare"
     bot_name: str = "Lisa"
     greeting_template: str = (
-        "Hi, this is {bot_name},from {company_name}. "
+        "Hi, this is {bot_name}, an automated assistant from {company_name}. "
         "How are you doing today?"
     )
     medicare_question: str = "Do you currently have Medicare Part A or Part B?"

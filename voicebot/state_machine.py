@@ -392,7 +392,7 @@ class ConversationEngine:
             ctx.last_question_id = "age"
             return self._finish_turn(
                 ctx,
-                f"Hi, this is {cfg.bot_name}, from {cfg.company_name}. "
+                f"Hi, this is {cfg.bot_name}, an automated assistant from {cfg.company_name}. "
                 f"Thank you for sharing that. {cfg.age_question}",
                 ctx.state,
                 intent,
@@ -408,7 +408,7 @@ class ConversationEngine:
             ctx.unwell_reschedule_offered = True
             return self._finish_turn(
                 ctx,
-                f"I'm sorry to hear that. This is {cfg.bot_name}, from {cfg.company_name}. Would you prefer to leave this for another time?",
+                f"I'm sorry to hear that. This is {cfg.bot_name}, an automated assistant from {cfg.company_name}. Would you prefer to leave this for another time?",
                 ctx.state,
                 intent,
                 used_llm=used_llm,
@@ -427,7 +427,7 @@ class ConversationEngine:
                 ctx.last_question_id = "medicare"
                 return self._finish_turn(
                     ctx,
-                    f"Hi, this is {cfg.bot_name}, from {cfg.company_name}. "
+                    f"Hi, this is {cfg.bot_name}, an automated assistant from {cfg.company_name}. "
                     f"{cfg.medicare_question}",
                     ctx.state,
                     intent,
@@ -436,7 +436,7 @@ class ConversationEngine:
                 )
             return self._finish_turn(
                 ctx,
-                f"Hi, this is {cfg.bot_name},  from {cfg.company_name}. "
+                f"Hi, this is {cfg.bot_name}, an automated assistant from {cfg.company_name}. "
                 "Glad to hear you're doing well. Is it okay if I ask you a couple of quick Medicare-related questions?",
                 ctx.state,
                 intent,
@@ -533,7 +533,7 @@ class ConversationEngine:
             intro_prefix = (
                 ""
                 if ctx.introduction_delivered
-                else f"I'm {cfg.bot_name}, from {cfg.company_name}. "
+                else f"I'm {cfg.bot_name}, an automated assistant from {cfg.company_name}. "
             )
             ctx.introduction_delivered = True
             return self._finish_turn(
@@ -606,7 +606,7 @@ class ConversationEngine:
             if not ctx.purpose_confirmed:
                 return self._finish_turn(
                     ctx,
-                    f"Yes, I'm right here—I'm {cfg.bot_name}, from {cfg.company_name}. "
+                    f"Yes, I'm right here—I'm {cfg.bot_name}, an automated assistant from {cfg.company_name}. "
                     "Is it okay if I ask you a couple of quick Medicare-related questions?",
                     ctx.state,
                     intent,
@@ -627,7 +627,7 @@ class ConversationEngine:
             "I'd like to ask two quick Medicare-related questions. Would that be okay?"
             if ctx.introduction_delivered
             else (
-                f"I'm {cfg.bot_name}, from {cfg.company_name}. "
+                f"I'm {cfg.bot_name}, an automated assistant from {cfg.company_name}. "
                 "I'd like to ask two quick Medicare-related questions. Would that be okay?"
             )
         )
@@ -1379,20 +1379,20 @@ class ConversationEngine:
             response_text = self._nlg.ensure_non_repetitive(ctx, response_text, ctx.campaign_snapshot)
 
         if demo:
-            response_text = response_text.replace('an assistant', 'your assistant').replace('an assistant', 'your assistant')
+            response_text = response_text.replace('an automated assistant', 'your AI assistant').replace('an assistant', 'your AI assistant')
             # Local fallback templates may contain a bare identity; retain disclosure
             # for the demo's first introduction without altering legacy campaigns.
             response_text = response_text.replace(
                 f"Hi, this is {ctx.campaign_snapshot.bot_name}, from ",
-                f"Hi, this is {ctx.campaign_snapshot.bot_name}, your assistant from ")
+                f"Hi, this is {ctx.campaign_snapshot.bot_name}, your AI assistant from ")
             # Preserve first disclosure and explicit identity answers, without recurring introductions.
             disclosed = any(row.get('role') == 'assistant' and
-                ('your assistant' in row.get('content', '') or 'an assistant' in row.get('content', ''))
+                ('your AI assistant' in row.get('content', '') or 'an automated assistant' in row.get('content', ''))
                 for row in ctx.history)
             if disclosed and intent != CustomerIntent.IDENTITY_QUESTION:
                 cfg = ctx.campaign_snapshot
                 prefix = r"(?:Hi, this is|I'm|This is|My name is) " + re.escape(cfg.bot_name)
-                response_text = re.sub(prefix + r', (?:and I\x27m )?your assistant (?:from|with) ' +
+                response_text = re.sub(prefix + r', (?:and I\x27m )?your AI assistant (?:from|with) ' +
                     re.escape(cfg.company_name) + r'[.,—]\s*', '', response_text)
 
         llm_ms = float(getattr(ctx, "metadata_llm_ms", 0.0) or 0.0)
