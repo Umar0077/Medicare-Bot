@@ -175,6 +175,7 @@ class CampaignConfig:
     tts: TTSConfig = field(default_factory=TTSConfig)
     stt: STTConfig = field(default_factory=STTConfig)
     natural_demo: bool = False
+    internal_telephone_demo: bool = False  # Opt-in fictional lab only; never loaded from server environment.
 
     def format_greeting(self) -> str:
         return self.greeting_template.format(

@@ -157,6 +157,26 @@ class CallLifecycle:
             if not (r.withdrawn or r.dnc or r.technical_failure): r.conversation_outcome=outcome
             if r.handoff!=Handoff.VERIFIED: self._transition(CallState.ENDING,'conversation_ended')
 
+    async def expire_bot_session(self):
+        """Opt-in lab deadline. Never terminate a verified human bridge."""
+        async with self.lock:
+            r = self.record
+            if r.handoff == Handoff.VERIFIED:
+                return
+            r.consent = False
+            r.consent_revision += 1
+            if not (r.withdrawn or r.dnc or r.technical_failure):
+                r.conversation_outcome = 'DEMO_TIMEOUT'
+            attempt = r.attempt_id
+            if r.handoff == Handoff.PENDING:
+                r.handoff = Handoff.CANCELLED
+            self._transition(CallState.ENDING, 'bot_session_deadline')
+        if attempt:
+            try:
+                await asyncio.wait_for(self.control.cancel(attempt), self.config.cleanup_timeout)
+            except Exception as exc:
+                self.cancel_errors.append(type(exc).__name__)
+
 
 async def cleanup_resources(record,resources,timeout=1.0):
     """Independent, bounded attempts. Call state and verified outcome are untouched."""

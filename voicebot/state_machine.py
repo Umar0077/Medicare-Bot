@@ -71,6 +71,9 @@ class ConversationEngine:
         ctx.state = ConversationState.WAITING_GREETING_RESPONSE
         ctx.introduction_delivered = True
         ctx.last_question_id = "greeting"
+        if campaign.internal_telephone_demo:
+            ctx.purpose_confirmed = ctx.purpose_disclosed = True
+            ctx.last_question_id = "permission"
         ctx.last_bot_utterance = greeting
         ctx.history.append({"role": "assistant", "content": greeting})
         return TurnResult(
@@ -274,6 +277,26 @@ class ConversationEngine:
                 ctx, cfg, safe_text, intent, used_llm=used_llm
             )
 
+        # The fictional telephone demo requires permission before collecting
+        # answers, including unsolicited corrections that otherwise skip stages.
+        if cfg.internal_telephone_demo and not ctx.permission_to_continue:
+            if ctx.state == ConversationState.WAITING_FOR_USER:
+                return self._handle_waiting_for_user(ctx, cfg, safe_text, intent, used_llm)
+            if ctx.state == ConversationState.WAITING_GREETING_RESPONSE:
+                return self._handle_greeting_response(ctx, cfg, safe_text, intent, used_llm)
+        if (cfg.internal_telephone_demo and
+                (ctx.state in {ConversationState.AGE_QUESTION, ConversationState.AGE_CLARIFICATION} or
+                 (intent == CustomerIntent.CORRECTION and parse_age(safe_text).age is not None)) and
+                re.search(r'\b(?:or|maybe|about|around|roughly|approximately|think|guess|not sure|not certain)\b', safe_text, re.I)):
+            # The general number parser can find a number inside a range/guess.
+            # Finding a number is not confirmation of that age.
+            ctx.age = None
+            ctx.age_ambiguous = True
+            ctx.state = ConversationState.AGE_CLARIFICATION
+            ctx.last_question_id = 'age'
+            return self._increment_clarification_or_review(ctx, cfg, CustomerIntent.UNCERTAIN_ANSWER,
+                "Please confirm your exact current age using fictional information.", used_llm)
+
         # 7. Capture voluntary disability / low-income info if mentioned in any stage (including corrections)
         if deterministically_known or intent in {CustomerIntent.CONFIRMED_ANSWER, CustomerIntent.NEGATIVE_ANSWER}:
             ctx.technical_retry_count = 0
@@ -364,6 +387,27 @@ class ConversationEngine:
 
     # ── Stage Handlers ────────────────────────────────────────────────────────
 
+    @staticmethod
+    def _explicit_demo_yes(text: str) -> bool:
+        # Whole utterance only: "yes, maybe", conditional speech and unrelated
+        # affirmative words must never authorize a demo handoff.
+        return bool(re.fullmatch(
+            r"(?:yes|yes[,.]? please|yes[,.]? go ahead|yes[,.]? you may continue|"
+            r"yes[,.]? please continue|sure|go ahead|please continue|"
+            r"yes[,.]? I consent to (?:the |a )?simulated handoff|"
+            r"yes[,.]? connect me to the (?:internal )?test participant)[.!]?",
+            text.strip(), re.I))
+
+    async def clarify_uncertain(self, ctx: SessionContext) -> TurnResult:
+        """Preserve the current answer/consent state after unreliable lab STT."""
+        cfg = ctx.campaign_snapshot
+        if not cfg.internal_telephone_demo:
+            raise ValueError("internal_demo_required")
+        ctx.record_event("UNRELIABLE_INPUT")
+        return self._finish_turn(ctx, "I didn't catch that clearly. " + self._resume_question(ctx, cfg),
+                                 ctx.state, CustomerIntent.UNRECOGNIZED_AUDIO,
+                                 confirmation_required=True, clarification_reason="unreliable_input")
+
     def _handle_waiting_for_user(
         self,
         ctx: SessionContext,
@@ -373,6 +417,9 @@ class ConversationEngine:
         used_llm: bool,
     ) -> TurnResult:
         """Respond to the user's opening utterance in user-first mode."""
+        if cfg.internal_telephone_demo:
+            # An unsolicited answer before the permission question is not consent.
+            return self.start_session(ctx, cfg, user_first=False)
         early_cov = parse_medicare_coverage(text)
         early_age = parse_age(text)
         if early_age.age is not None and not early_age.is_ambiguous:
@@ -462,6 +509,21 @@ class ConversationEngine:
         intent: CustomerIntent,
         used_llm: bool,
     ) -> TurnResult:
+        if cfg.internal_telephone_demo:
+            if intent == CustomerIntent.CONFIRMED_ANSWER and self._explicit_demo_yes(text):
+                ctx.permission_to_continue = ctx.greeting_confirmed = True
+                ctx.state = ConversationState.MEDICARE_QUESTION
+                ctx.last_question_id = "medicare"
+                ctx.clarification_count = 0
+                return self._finish_turn(ctx, "Alright, thank you. " + cfg.medicare_question,
+                                         ctx.state, intent, used_llm=used_llm)
+            if intent == CustomerIntent.NEGATIVE_ANSWER:
+                ctx.state = ConversationState.NOT_INTERESTED
+                ctx.final_outcome = FinalOutcome.NOT_INTERESTED
+                return self._finish_turn(ctx, "I understand. Thank you for your time. Goodbye.",
+                    ctx.state, intent, signal="[DROP]", final_outcome=ctx.final_outcome)
+            return self._increment_clarification_or_review(ctx, cfg, intent,
+                "May I ask two brief questions using fictional information?", used_llm)
         low = text.lower()
 
         # Check if caller voluntarily gave Medicare info (and possibly age) right away
@@ -1072,6 +1134,8 @@ class ConversationEngine:
         intent: CustomerIntent,
         used_llm: bool,
     ) -> TurnResult:
+        if cfg.internal_telephone_demo and intent == CustomerIntent.CONFIRMED_ANSWER and not self._explicit_demo_yes(text):
+            intent = CustomerIntent.UNCERTAIN_ANSWER
         if ctx.dnc_suppressed:
             ctx.state = ConversationState.DO_NOT_CALL
             ctx.final_outcome = FinalOutcome.DO_NOT_CALL
@@ -1102,6 +1166,8 @@ class ConversationEngine:
             ctx.final_outcome = FinalOutcome.TRANSFER_READY
             ctx.record_event("TRANSFER_READY")
             reply = "Thank you. I'll mark you ready to connect with a licensed insurance agent now. [TRANSFER]"
+            if cfg.internal_telephone_demo:
+                reply = "Thanks for confirming. I'll start the simulated handoff now. [TRANSFER]"
             return self._finish_turn(
                 ctx,
                 reply,
@@ -1132,6 +1198,7 @@ class ConversationEngine:
             ctx,
             cfg,
             intent,
+            cfg.transfer_consent_question if cfg.internal_telephone_demo else
             "Just to confirm, would you like to speak with a licensed insurance agent who can explain your options?",
             used_llm,
         )
@@ -1338,6 +1405,8 @@ class ConversationEngine:
         if ctx.state == ConversationState.WAITING_FOR_USER:
             return "Whenever you're ready, how can I help you today?"
         if ctx.state == ConversationState.WAITING_GREETING_RESPONSE:
+            if cfg.internal_telephone_demo:
+                return "May I ask two brief questions using fictional information?"
             return "Is it okay if I ask you a couple of Medicare-related questions?"
         if ctx.state == ConversationState.MEDICARE_QUESTION:
             return cfg.medicare_question

@@ -50,6 +50,8 @@ class SessionServices:
     create_stt: Callable[..., _BaseDeepgramClient]
     create_microphone: Callable[..., SmartMicrophone]
     prewarm: Callable[..., Awaitable[None]]
+    run_guard: Callable[[Awaitable[None]], Awaitable[None]] | None = None
+    terminal_handler: Callable[[str], Awaitable[bool]] | None = None
 
 
 class ConversationSession:
@@ -62,6 +64,13 @@ class ConversationSession:
         if self._started:
             raise RuntimeError("A ConversationSession cannot be reused")
         self._started = True
+        operation = self._run(transport, client_id, session_id=session_id)
+        if self.services.run_guard is not None:
+            await self.services.run_guard(operation)
+        else:
+            await operation
+
+    async def _run(self, transport: SessionTransport, client_id: str, *, session_id: str | None = None) -> None:
         services = self.services
         engine, tts_manager = services.engine, services.tts_manager
         metrics, vosk_manager = services.metrics, services.vosk_manager
@@ -1230,6 +1239,9 @@ class ConversationSession:
                     if message.kind == "transcript":
                         if (message.transcription_failed or message.ambiguous
                                 or not campaign.stt.min_confidence <= message.confidence <= 1.0):
+                            if campaign.internal_telephone_demo and not priority_stop_pending:
+                                # An uncertainty observation is not a fabricated caller answer.
+                                await utterance_queue.put(("", False, time.monotonic(), 0, "unreliable_input"))
                             continue
 
                     if message.kind in {"text", "command", "transcript"}:
@@ -1847,10 +1859,14 @@ class ConversationSession:
                     last_endpointing_latency_ms = 0.0
                     last_stt_finalization_ms = 0.0
                 t0 = time.perf_counter()
-                engine_task = asyncio.create_task(engine.handle_turn(ctx, utterance))
+                engine_task = asyncio.create_task(
+                    engine.clarify_uncertain(ctx) if campaign.internal_telephone_demo and comp_reason == "unreliable_input"
+                    else engine.handle_turn(ctx, utterance))
                 try:
                     turn = await engine_task
                 except asyncio.CancelledError:
+                    if asyncio.current_task().cancelling():
+                        raise  # Session shutdown is not an ordinary barge-in.
                     turn = None
                 trace.mark("response_generation_completed", ctx.turn_id, ctx.generation_id)
                 if transaction_epoch != session_epoch:
@@ -1889,7 +1905,7 @@ class ConversationSession:
                 clean_bot_text = sanitize_for_tts(turn.response_text)
                 last_spoken_preview = format_for_tts(clean_bot_text)
 
-                if not from_voice:
+                if not from_voice and comp_reason != "unreliable_input":
                     # Emit user transcript immediately for text turns
                     await send_json({"type": "transcript", "speaker": "user", "text": utterance})
 
@@ -1947,7 +1963,11 @@ class ConversationSession:
                             "final_outcome": turn.final_outcome.value if turn.final_outcome else None,
                         }
                     )
-                    await asyncio.sleep(0.5)
+                    if services.terminal_handler is not None:
+                        if await services.terminal_handler(turn.signal):
+                            continue  # A queued withdrawal owns its terminal acknowledgment.
+                    else:
+                        await asyncio.sleep(0.5)
                     break
         except asyncio.CancelledError:
             pass
