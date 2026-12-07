@@ -1,0 +1,54 @@
+[Unit]
+Description=voicebot - Lisa isolated internal browser demonstration
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=exec
+User=voicebot-demo
+Group=voicebot-demo
+WorkingDirectory=/opt/medicare-lab/runtime/voicebot-browser-demo/current
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+Environment=HOME=/var/lib/voicebot-browser-demo
+LoadCredential=deepgram:/etc/voicebot-browser-demo/credentials/deepgram
+LoadCredential=deepgram_tts:/etc/voicebot-browser-demo/credentials/deepgram_tts
+LoadCredential=campaign_admin:/etc/voicebot-browser-demo/credentials/campaign_admin
+ExecStart=/opt/medicare-lab/runtime/voicebot-browser-demo/current/.venv/bin/python -m scripts.run_browser_demo --service
+Restart=on-failure
+RestartSec=10
+RestartPreventExitStatus=78
+TimeoutStartSec=120
+TimeoutStopSec=45
+KillMode=control-group
+UMask=0077
+StateDirectory=voicebot-browser-demo
+StateDirectoryMode=0700
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LimitNOFILE=4096
+LimitCORE=0
+TasksMax=128
+CPUQuota=200%
+MemoryHigh=1536M
+MemoryMax=2G
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=voicebot-browser-demo
+
+[Install]
+WantedBy=multi-user.target
