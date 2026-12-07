@@ -11,7 +11,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Optional
 
-from fastapi.testclient import TestClient
+from ws_test_support import TestClient
 
 import main
 from voicebot.config import CampaignConfig, STTConfig

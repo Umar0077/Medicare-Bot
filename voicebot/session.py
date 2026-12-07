@@ -85,6 +85,9 @@ class ConversationSession:
         metrics.session_started()
 
         campaign = services.get_campaign()
+        demo_interims = demo_finals = 0
+        demo_tts_first_byte_ms = None
+        demo_end_reason = 'not_observed'
         ctx = SessionContext(client_id=client_id, campaign_snapshot=campaign)
         if session_id is not None:
             ctx.session_id = session_id
@@ -260,6 +263,10 @@ class ConversationSession:
         async def push_state(latency_ms: Optional[float] = None, extra: Optional[dict] = None) -> None:
             payload: dict[str, Any] = {
                 "type": "state",
+                **({'demo_diagnostics': {'interim_events': demo_interims, 'final_events': demo_finals,
+                    'tts_first_byte_ms': demo_tts_first_byte_ms,
+                    'interaction_mode': interaction_mode, 'termination_reason': demo_end_reason}}
+                   if campaign.natural_demo else {}),
                 "session_id": ctx.session_id,
                 "listening_epoch": session_epoch,
                 "active_user_utterance_id": pending_utterance_epoch,
@@ -434,6 +441,7 @@ class ConversationSession:
             nonlocal is_bot_speaking, active_audio_dispatched, last_voice_id, last_tts_provider
             nonlocal last_tts_fallback, last_tts_status, last_tts_cached, last_tts_cache_summary
             nonlocal last_tts_first_audio_ms, last_error, echo_guard_until, last_spoken_preview
+            nonlocal demo_tts_first_byte_ms
             nonlocal last_server_eos_to_audio_ms, last_voice_to_voice_ms, complete_response_latency_ms
             nonlocal first_turn_latency_ms, t_first_audio_sent_mono, active_audio_gen_id
             trace.mark("tts_request_started", ctx.turn_id, gen_id)
@@ -445,7 +453,9 @@ class ConversationSession:
             playback_done_event.clear()
             last_spoken_preview = format_for_tts(clean)
 
-            sentences = split_tts_sentences(clean)
+            # Aura streams the complete short response, preserving sentence prosody.
+            # Legacy transports retain their existing sentence batching.
+            sentences = [clean] if campaign.natural_demo and len(clean) <= 2000 else split_tts_sentences(clean)
             if not sentences:
                 sentences = [clean]
 
@@ -508,6 +518,8 @@ class ConversationSession:
                         last_tts_fallback = res0.fallback_used
                         last_tts_cached = res0.cached
                         last_tts_first_audio_ms = res0.first_audio_latency_ms
+                        if campaign.natural_demo:
+                            demo_tts_first_byte_ms = getattr(res0, 'first_byte_latency_ms', None)
                         trace.mark("first_valid_audio_available", ctx.turn_id, gen_id, cached=res0.cached)
                         last_tts_cache_summary = "Hit" if res0.cached else "Miss"
                         last_tts_status = "Cached" if res0.cached else ("Fallback" if res0.fallback_used else "Streaming OK")
@@ -624,7 +636,8 @@ class ConversationSession:
                 if had_played:
                     echo_guard_until = time.monotonic() + echo_tail_ms / 1000
                     stt_session.reset()
-                    if dg_client and not (caller_only_audio and (was_cancelled or speech_activity_active)):
+                    preserve_caller = caller_only_audio or (campaign.natural_demo and interaction_mode == 'full_duplex')
+                    if dg_client and not (preserve_caller and (was_cancelled or speech_activity_active)):
                         dg_client.reset_turn_buffers()
                 if not was_cancelled and had_dispatched:
                     ctx.turn_phase = TurnPhase.WAITING_FOR_USER
@@ -856,6 +869,12 @@ class ConversationSession:
                 await push_state()
 
         async def handle_dg_result(res: STTResult) -> None:
+            nonlocal demo_interims, demo_finals
+            if campaign.natural_demo:
+                if res.is_final:
+                    demo_finals += 1
+                else:
+                    demo_interims += 1
             nonlocal review_text, review_revision
             nonlocal smart_final_wait_until
             nonlocal last_stt_conf, last_stt_latency_ms, last_eos_latency_ms, last_utterance_duration_ms
@@ -1172,6 +1191,7 @@ class ConversationSession:
             await send_json({"type": "ctrl", "action": "listening"})
 
         async def receiver() -> None:
+            nonlocal demo_end_reason
             nonlocal priority_stop_pending, priority_stop_revision, introduction_epoch
             nonlocal initiation_mode, startup_ready_epoch, microphone_ready_epoch, introduction_in_progress
             nonlocal review_speech, review_text, review_revision
@@ -1220,6 +1240,9 @@ class ConversationSession:
                             data = json.loads(raw)
                             if isinstance(data, dict):
                                 msg_type = data.get("type")
+                                if msg_type == 'demo_end' and campaign.natural_demo:
+                                    demo_end_reason = 'user_end_requested'
+                                    continue
                                 if msg_type == "startup_ready":
                                     if (data.get("sessionEpoch")==session_epoch and data.get("microphoneReady") is True
                                             and data.get("playbackReady") is True):
@@ -1651,6 +1674,8 @@ class ConversationSession:
             except Exception as exc:
                 metrics.record_error()
                 last_error = str(exc)
+                if campaign.natural_demo:
+                    demo_end_reason = 'receiver_error'
                 logger.error("Receiver error for %s: %s", client_id, exc)
                 await utterance_queue.put(None)
 
@@ -1956,5 +1981,11 @@ class ConversationSession:
                     await transport.close()
                 except Exception:
                     pass
-                logger.info("Client #%s ended (outcome=%s)", client_id, ctx.final_outcome)
+                if campaign.natural_demo:
+                    reason = demo_end_reason if demo_end_reason != 'not_observed' else (
+                        'conversation_terminal' if ctx.final_outcome else
+                        'transport_closed' if disconnected_cleanly else 'session_cancelled_or_error')
+                    logger.info('Demo ended: reason=%s outcome=%s', reason, ctx.final_outcome)
+                else:
+                    logger.info("Client #%s ended (outcome=%s)", client_id, ctx.final_outcome)
 

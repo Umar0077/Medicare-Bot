@@ -68,6 +68,16 @@ class NaturalResponseGenerator:
     ) -> str:
         """Select a short, context-appropriate acknowledgment without consecutive repetition."""
         pool = _CONTEXTUAL_ACKS.get(category, _CONTEXTUAL_ACKS["coverage"])
+        if ctx.campaign_snapshot is not None and ctx.campaign_snapshot.natural_demo:
+            pools = {'coverage': ['Thanks for confirming.', 'Okay, got it.'],
+                     'age': ['Alright, thank you.', 'Okay, got it.'],
+                     'permission': ['Alright, thank you.', 'Okay, got it.'],
+                     'correction': ['I understand.', 'Thanks for confirming.']}
+            pool = pools.get(category, ['I understand.'])
+            chosen = next((value for value in pool if value != ctx.last_acknowledgment), pool[0])
+            ctx.last_acknowledgment = chosen
+            ctx.acknowledgment_index += 1
+            return chosen
         low = user_text.lower()
 
         # Prefer natural fit to user's wording first
@@ -103,6 +113,9 @@ class NaturalResponseGenerator:
         user_text: str,
         resume_question: str,
     ) -> str:
+        if cfg.natural_demo:
+            return (f"I'm {cfg.bot_name}, from {cfg.company_name}, "
+                    f"not a licensed insurance agent. {resume_question}")
         low = user_text.lower()
         asked_if_bot = bool(
             re.search(r"\b(robot|bot|ai|computer|automated|human|real|recording)\b", low)
@@ -110,19 +123,19 @@ class NaturalResponseGenerator:
         if ctx.state in {ConversationState.WAITING_FOR_USER, ConversationState.WAITING_GREETING_RESPONSE}:
             if asked_if_bot:
                 base = (
-                    f"Yes, I'm {cfg.bot_name}, an automated assistant with {cfg.company_name}—"
+                    f"Yes, I'm {cfg.bot_name}, from {cfg.company_name}—"
                     "not Medicare or a government agency. "
                     "I'm here to ask a couple of Medicare-related questions, if that's okay with you."
                 )
             else:
                 base = (
-                    f"I'm {cfg.bot_name}, an automated assistant with {cfg.company_name}. "
+                    f"I'm {cfg.bot_name}, from {cfg.company_name}. "
                     "I'm here to ask a couple of Medicare-related questions, if that's okay with you."
                 )
         else:
             prefix = "Yes, I'm" if asked_if_bot else "I'm"
             base = (
-                f"{prefix} {cfg.bot_name}, an automated assistant with {cfg.company_name}—"
+                f"{prefix} {cfg.bot_name}, from {cfg.company_name}—"
                 f"not Medicare or a government agency. {resume_question}"
             )
         return self.ensure_non_repetitive(ctx, base, cfg)
@@ -134,18 +147,21 @@ class NaturalResponseGenerator:
         user_text: str,
         resume_question: str,
     ) -> str:
+        if cfg.natural_demo:
+            intro = '' if ctx.introduction_delivered else f"I'm {cfg.bot_name}, from {cfg.company_name}. "
+            return intro + "I'm calling to ask a couple of Medicare-related questions. " + resume_question
         low = user_text.lower()
         def finish(reply: str) -> str:
             # First-turn purpose questions must disclose identity before the
             # session marks its introduction delivered, including selling/scam variants.
-            if not ctx.introduction_delivered and 'automated assistant' not in reply:
-                reply = f"I'm {cfg.bot_name}, an automated assistant with {cfg.company_name}. " + reply
+            if not ctx.introduction_delivered and 'assistant' not in reply:
+                reply = f"I'm {cfg.bot_name}, from {cfg.company_name}. " + reply
             return self.ensure_non_repetitive(ctx, reply, cfg)
 
         if "scam" in low:
             reply = (
-                f"I understand why you're checking—I'm {cfg.bot_name}, an automated assistant "
-                f"with {cfg.company_name}, and there's no obligation at all. {resume_question}"
+                f"I understand why you're checking—I'm {cfg.bot_name} from "
+                f"{cfg.company_name}, and there's no obligation at all. {resume_question}"
             )
             return finish(reply)
 
@@ -195,13 +211,15 @@ class NaturalResponseGenerator:
                         "Medicare-related questions."
                     )
                 return "Would it be all right if I ask two brief Medicare questions?"
+            if cfg.natural_demo and ctx.introduction_delivered:
+                return f"{slower_note} How are you today?"
             if rep_idx == 0:
                 return (
-                    f"{slower_note} My name is {cfg.bot_name}, and I'm an automated assistant "
-                    f"with {cfg.company_name}. How are you doing today?"
+                    f"{slower_note} My name is {cfg.bot_name}, and I'm an assistant "
+                    f"from {cfg.company_name}. How are you doing today?"
                 )
             return (
-                f"I'm {cfg.bot_name}, an automated assistant from {cfg.company_name}. "
+                f"I'm {cfg.bot_name},  from {cfg.company_name}. "
                 "Is it okay if I ask you a couple of Medicare-related questions?"
             )
 
@@ -244,6 +262,9 @@ class NaturalResponseGenerator:
         user_text: str,
     ) -> str:
         reciprocal = asks_how_bot_is_doing(user_text)
+        if cfg.natural_demo and ctx.introduction_delivered:
+            prefix = "I'm doing well, thank you. " if reciprocal else 'Alright, thank you. '
+            return prefix + 'Is it okay if I ask you a couple of Medicare-related questions?'
         if ctx.introduction_delivered:
             if reciprocal:
                 return (
@@ -257,12 +278,11 @@ class NaturalResponseGenerator:
         ctx.introduction_delivered = True
         if reciprocal:
             return (
-                f"Glad to hear that, and I'm doing well, thank you. I'm {cfg.bot_name}, an automated "
-                f"assistant from {cfg.company_name}. Is it okay if I ask you a couple of quick "
+                f"Glad to hear that, and I'm doing well, thank you. I'm {cfg.bot_name}, from {cfg.company_name}. Is it okay if I ask you a couple of quick "
                 "Medicare-related questions?"
             )
         return (
-            f"Glad to hear that. I'm {cfg.bot_name}, an automated assistant from {cfg.company_name}, "
+            f"Glad to hear that. I'm {cfg.bot_name}, from {cfg.company_name}, "
             "and I'm here to ask a couple of quick Medicare-related questions. "
             "Is it okay if we continue?"
         )

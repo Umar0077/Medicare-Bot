@@ -132,18 +132,30 @@ def evaluate(case,variant,recognizer_model=None,*,overrides=None,gain_cap=None,p
 def main():
     variants=['baseline','gain2','gain4','gain8','onset96','threshold65','hysteresis25','preroll448','tail640']
     parser=argparse.ArgumentParser();parser.add_argument('--variants',nargs='+',choices=variants,default=variants);parser.add_argument('--recognize',action='store_true')
+    parser.add_argument('--runtime-profiles',nargs='+',choices=['phase9','quiet_speech','experimental'])
+    parser.add_argument('--case-names',nargs='+',help='Exact existing fixture names for a bounded matched comparison')
     args=parser.parse_args();model=None
     if args.recognize:
         from voicebot.stt import VoskModelManager
         model=VoskModelManager().model
         if model is None:raise RuntimeError('Local Vosk model required')
     corpus=list(cases());rows=[]
-    for variant in args.variants:
-        group=[evaluate(c,variant,model) for c in corpus];rows+=group
+    if args.case_names:
+        unknown=set(args.case_names)-{c[0] for c in corpus}
+        if unknown:parser.error('Unknown fixture names: '+','.join(sorted(unknown)))
+        corpus=[c for c in corpus if c[0] in args.case_names]
+    if args.runtime_profiles:
+        variants=args.runtime_profiles
+    else:
+        variants=args.variants
+    for variant in variants:
+        def runtime(settings, *, vad):
+            return SmartMicrophone(pipeline_settings(variant),vad=vad)
+        group=[evaluate(c,variant,model,mic_factory=runtime if args.runtime_profiles else None) for c in corpus];rows+=group
         print(variant,'missed',sum(x['missed'] for r in group for x in r['clipping']),
               'non_speech_opens',sum(r['gate_opens'] for r in group if r['category']=='non_speech'),flush=True)
     out=ROOT/'scratch/quiet_review';out.mkdir(parents=True,exist_ok=True)
-    (out/('recognition.json' if args.recognize else 'comparison.json')).write_text(json.dumps({'settings':asdict(pipeline_settings()),'rows':rows,
+    (out/('runtime_profiles.json' if args.runtime_profiles else 'recognition.json' if args.recognize else 'comparison.json')).write_text(json.dumps({'settings':{v:asdict(pipeline_settings(v)) for v in variants} if args.runtime_profiles else asdict(pipeline_settings()),'rows':rows,
         'limits':'Offline synthetic boundary proxies; no physical capture, Deepgram accuracy or voice-to-voice latency measurement. Background/overlap/unguarded echo are speech, not non-speech false positives.'},indent=2)+'\n')
 
 if __name__=='__main__':main()

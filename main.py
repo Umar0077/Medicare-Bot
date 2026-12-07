@@ -59,15 +59,24 @@ logger = logging.getLogger("voicebot")
 
 # ── Core Application Singletons ──────────────────────────────────────────────
 default_campaign, voice_profiles = build_default_config_from_env()
+demo_enabled = os.getenv('LISA_INTERNAL_DEMO') == 'helena'
+if demo_enabled:
+    from voicebot.demo_tts import demo_configuration, HelenaTTSManager
+    default_campaign, voice_profiles = demo_configuration(
+        default_campaign, os.getenv('DEEPGRAM_TTS_API_KEY') or default_campaign.stt.deepgram_api_key,
+        fallback=os.getenv('DEMO_EDGE_FALLBACK', 'yes') == 'yes')
 campaign_store = CampaignStore(default_campaign)
 metrics = MetricsCollector()
 vosk_manager = VoskModelManager()
 llm_provider = OpenRouterLLMProvider(default_campaign.llm)
-tts_manager = TTSManager(default_campaign.tts, voice_profiles)
+tts_manager = (HelenaTTSManager if demo_enabled else TTSManager)(default_campaign.tts, voice_profiles)
 engine = ConversationEngine(llm_provider=llm_provider)
 
 def _generic_prewarm_phrases(campaign: CampaignConfig) -> list[str]:
     """Approved generic non-individualized phrases to pre-warm into TTS cache."""
+    if campaign.natural_demo:
+        # Demand-fill the generic cache; legacy warmups compete with live demo speech.
+        return []
     return [
         campaign.format_greeting(),
         "Glad to hear that! Is it okay if I ask you a couple of quick Medicare-related questions?",
@@ -223,9 +232,10 @@ async def upsert_campaign(
 
     updated = CampaignConfig(
         name=req.name,
+        natural_demo=base.natural_demo,
         company_name=req.company_name or base.company_name,
         bot_name=req.bot_name or base.bot_name,
-        greeting_template=req.greeting_template or base.greeting_template,
+        greeting_template=base.greeting_template if base.natural_demo else (req.greeting_template or base.greeting_template),
         medicare_question=req.medicare_question or base.medicare_question,
         age_question=req.age_question or base.age_question,
         transfer_consent_question=base.transfer_consent_question,
@@ -270,7 +280,12 @@ async def preview_voice(req: VoicePreviewRequest) -> Response:
 
 @app.get("/test")
 async def get_test_page() -> HTMLResponse:
-    return HTMLResponse(TEST_PAGE_HTML)
+    page = TEST_PAGE_HTML
+    if demo_enabled:
+        page = page.replace('</head>', '<script>window.lisaHelenaDemo=true;</script></head>')
+        page = page.replace('Hi, this is Lisa, an automated assistant from Low Insurance Cost Medicare. How are you doing today?',
+                            'Hi, this is Lisa, your AI assistant with Low Insurance Cost Medicare. How are you today?')
+    return HTMLResponse(page)
 
 
 # ── Background Cache Pre-warmer ──────────────────────────────────────────────

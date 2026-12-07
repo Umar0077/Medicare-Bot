@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 from typing import Optional
 
@@ -91,6 +92,9 @@ class ConversationEngine:
             CustomerIntent.DO_NOT_CALL, CustomerIntent.END_CONVERSATION, CustomerIntent.NOT_INTERESTED
         }:
             ctx.record_event("PROMPT_INJECTION_BLOCKED")
+            if cfg.natural_demo and ctx.state == ConversationState.WAITING_GREETING_RESPONSE:
+                ctx.purpose_confirmed = True
+                ctx.last_question_id = 'permission'
             reply = (
                 f"I'm {cfg.bot_name}, an automated assistant from {cfg.company_name}. "
                 + self._resume_question(ctx, cfg)
@@ -99,6 +103,10 @@ class ConversationEngine:
 
         # 1. Deterministic global intent detection
         intent = detect_global_intent(safe_text)
+        if (cfg.natural_demo and intent == CustomerIntent.UNKNOWN and re.fullmatch(
+                r'(?:please |can you |could you )?repeat (?:the |that |your )?question[?.!]*',
+                safe_text, re.I)):
+            intent = CustomerIntent.REPEAT_REQUEST
         used_llm = False
         llm_ms = 0.0
         llm_reply = ""
@@ -231,6 +239,9 @@ class ConversationEngine:
             if ctx.state == ConversationState.WAITING_FOR_USER:
                 ctx.state = ConversationState.WAITING_GREETING_RESPONSE
             ctx.introduction_delivered = True
+            if cfg.natural_demo and ctx.state == ConversationState.WAITING_GREETING_RESPONSE:
+                ctx.purpose_confirmed = True
+                ctx.last_question_id = 'permission'
             resume_q = self._resume_question(ctx, cfg)
             ctx.state = prev_st if prev_st != ConversationState.WAITING_FOR_USER else ConversationState.WAITING_GREETING_RESPONSE
             reply = self._nlg.compose_identity_reply(ctx, cfg, safe_text, resume_q)
@@ -241,6 +252,9 @@ class ConversationEngine:
             if ctx.state == ConversationState.WAITING_FOR_USER:
                 ctx.state = ConversationState.WAITING_GREETING_RESPONSE
             ctx.purpose_disclosed = True
+            if cfg.natural_demo and ctx.state == ConversationState.WAITING_GREETING_RESPONSE:
+                ctx.purpose_confirmed = True
+                ctx.last_question_id = 'permission'
             resume_q = self._resume_question(ctx, cfg)
             reply = self._nlg.compose_purpose_reply(ctx, cfg, safe_text, resume_q)
             ctx.introduction_delivered = True
@@ -378,7 +392,7 @@ class ConversationEngine:
             ctx.last_question_id = "age"
             return self._finish_turn(
                 ctx,
-                f"Hi, this is {cfg.bot_name}, an automated assistant from {cfg.company_name}. "
+                f"Hi, this is {cfg.bot_name}, from {cfg.company_name}. "
                 f"Thank you for sharing that. {cfg.age_question}",
                 ctx.state,
                 intent,
@@ -394,8 +408,7 @@ class ConversationEngine:
             ctx.unwell_reschedule_offered = True
             return self._finish_turn(
                 ctx,
-                f"I'm sorry to hear that. This is {cfg.bot_name}, an automated assistant "
-                f"with {cfg.company_name}. Would you prefer to leave this for another time?",
+                f"I'm sorry to hear that. This is {cfg.bot_name}, from {cfg.company_name}. Would you prefer to leave this for another time?",
                 ctx.state,
                 intent,
                 used_llm=used_llm,
@@ -414,7 +427,7 @@ class ConversationEngine:
                 ctx.last_question_id = "medicare"
                 return self._finish_turn(
                     ctx,
-                    f"Hi, this is {cfg.bot_name}, an automated assistant from {cfg.company_name}. "
+                    f"Hi, this is {cfg.bot_name}, from {cfg.company_name}. "
                     f"{cfg.medicare_question}",
                     ctx.state,
                     intent,
@@ -423,7 +436,7 @@ class ConversationEngine:
                 )
             return self._finish_turn(
                 ctx,
-                f"Hi, this is {cfg.bot_name}, an automated assistant from {cfg.company_name}. "
+                f"Hi, this is {cfg.bot_name},  from {cfg.company_name}. "
                 "Glad to hear you're doing well. Is it okay if I ask you a couple of quick Medicare-related questions?",
                 ctx.state,
                 intent,
@@ -520,7 +533,7 @@ class ConversationEngine:
             intro_prefix = (
                 ""
                 if ctx.introduction_delivered
-                else f"I'm {cfg.bot_name}, an automated assistant from {cfg.company_name}. "
+                else f"I'm {cfg.bot_name}, from {cfg.company_name}. "
             )
             ctx.introduction_delivered = True
             return self._finish_turn(
@@ -586,10 +599,14 @@ class ConversationEngine:
         # Repeated greeting due to latency/audio delay during greeting stage
         if is_simple_greeting(text) and ctx.introduction_delivered:
             ctx.record_event("REPEATED_GREETING_HANDLED")
+            if cfg.natural_demo:
+                ctx.purpose_confirmed = True
+                ctx.purpose_disclosed = True
+                ctx.last_question_id = 'permission'
             if not ctx.purpose_confirmed:
                 return self._finish_turn(
                     ctx,
-                    f"Yes, I'm right here—I'm {cfg.bot_name}, an automated assistant from {cfg.company_name}. "
+                    f"Yes, I'm right here—I'm {cfg.bot_name}, from {cfg.company_name}. "
                     "Is it okay if I ask you a couple of quick Medicare-related questions?",
                     ctx.state,
                     intent,
@@ -610,11 +627,15 @@ class ConversationEngine:
             "I'd like to ask two quick Medicare-related questions. Would that be okay?"
             if ctx.introduction_delivered
             else (
-                f"I'm {cfg.bot_name}, an automated assistant from {cfg.company_name}. "
+                f"I'm {cfg.bot_name}, from {cfg.company_name}. "
                 "I'd like to ask two quick Medicare-related questions. Would that be okay?"
             )
         )
         ctx.introduction_delivered = True
+        if cfg.natural_demo:
+            ctx.purpose_confirmed = True
+            ctx.purpose_disclosed = True
+            ctx.last_question_id = 'permission'
         return self._increment_clarification_or_review(
             ctx,
             cfg,
@@ -1178,6 +1199,15 @@ class ConversationEngine:
         used_llm: bool,
     ) -> TurnResult:
         """Handle audio/connection/repeat recovery without burning normal clarification retries."""
+        if cfg.natural_demo and intent == CustomerIntent.REPEAT_REQUEST:
+            questions = []
+            for row in reversed(ctx.history):
+                if row.get('role') == 'assistant':
+                    questions = re.findall(r'[^.!?]*\?', row.get('content', ''))
+                    if questions:
+                        break
+            reply = questions[-1].strip() if questions else self._resume_question(ctx, cfg)
+            return self._finish_turn(ctx, reply, ctx.state, intent, used_llm=used_llm)
         ctx.technical_retry_count += 1
         ctx.clarification_reason = intent.value.lower()
         ctx.record_event("COMMUNICATION_RECOVERY", intent.value)
@@ -1203,6 +1233,9 @@ class ConversationEngine:
             )
 
         resume_q = self._resume_question(ctx, cfg)
+        if cfg.natural_demo and ctx.state == ConversationState.WAITING_GREETING_RESPONSE:
+            ctx.purpose_confirmed = True
+            ctx.last_question_id = 'permission'
         if intent == CustomerIntent.SPEAK_SLOWER:
             reply = f"Of course, I'll take it slower. {resume_q}"
         elif intent in {CustomerIntent.CANNOT_HEAR, CustomerIntent.AUDIO_TOO_QUIET}:
@@ -1341,8 +1374,26 @@ class ConversationEngine:
             ctx.repeat_count_in_stage = 0
             ctx.previous_question_state = new_state
 
-        if signal is None and ctx.campaign_snapshot is not None:
+        demo = ctx.campaign_snapshot is not None and ctx.campaign_snapshot.natural_demo
+        if signal is None and ctx.campaign_snapshot is not None and not (demo and intent == CustomerIntent.REPEAT_REQUEST):
             response_text = self._nlg.ensure_non_repetitive(ctx, response_text, ctx.campaign_snapshot)
+
+        if demo:
+            response_text = response_text.replace('an assistant', 'your assistant').replace('an assistant', 'your assistant')
+            # Local fallback templates may contain a bare identity; retain disclosure
+            # for the demo's first introduction without altering legacy campaigns.
+            response_text = response_text.replace(
+                f"Hi, this is {ctx.campaign_snapshot.bot_name}, from ",
+                f"Hi, this is {ctx.campaign_snapshot.bot_name}, your assistant from ")
+            # Preserve first disclosure and explicit identity answers, without recurring introductions.
+            disclosed = any(row.get('role') == 'assistant' and
+                ('your assistant' in row.get('content', '') or 'an assistant' in row.get('content', ''))
+                for row in ctx.history)
+            if disclosed and intent != CustomerIntent.IDENTITY_QUESTION:
+                cfg = ctx.campaign_snapshot
+                prefix = r"(?:Hi, this is|I'm|This is|My name is) " + re.escape(cfg.bot_name)
+                response_text = re.sub(prefix + r', (?:and I\x27m )?your assistant (?:from|with) ' +
+                    re.escape(cfg.company_name) + r'[.,—]\s*', '', response_text)
 
         llm_ms = float(getattr(ctx, "metadata_llm_ms", 0.0) or 0.0)
         eff_mode = response_mode or ("openrouter_llm" if used_llm else "contextual_local")

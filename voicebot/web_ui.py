@@ -448,6 +448,59 @@ TEST_PAGE_HTML = r"""
 
 <script>
     let ws = null;
+    const initialDemoStats = () => ({framesDelivered:0, lastCaptureMs:null, terminationReason:'not_observed',
+        closeCode:null, inputLevel:0, playbackGapsMs:0, playbackUnderruns:0});
+    const demoStats = initialDemoStats();
+    let demoProcessing = {};
+    let demoLatencySamples = [];
+    function demoPercentile(values,p) {
+        if(!values.length)return null;
+        const sorted=[...values].sort((a,b)=>a-b);
+        return Math.round(sorted[Math.max(0,Math.ceil(p*sorted.length)-1)]);
+    }
+    let demoRenderMs = 0;
+    function renderDemoDiagnostics(force=false) {
+        if (!window.lisaHelenaDemo || !$('demoDiagnosticsEnabled').checked) return;
+        if (!force && performance.now()-demoRenderMs < 500) return;
+        demoRenderMs=performance.now();
+        const track=mediaStream?.getAudioTracks()[0];
+        const actual=track?.getSettings?.() || {};
+        if(track) demoProcessing={echoCancellation:actual.echoCancellation ?? null,
+            noiseSuppression:actual.noiseSuppression ?? null,autoGainControl:actual.autoGainControl ?? null};
+        const supported=navigator.mediaDevices?.getSupportedConstraints?.() || {};
+        $('demoDiagnosticsText').textContent=JSON.stringify({...demoStats,
+            frameAgeMs:demoStats.lastCaptureMs===null?null:Math.round(performance.now()-demoStats.lastCaptureMs),
+            audioContext:audioContext?.state || 'not_open',trackState:track?.readyState || 'not_open',
+            trackMuted:track?.muted ?? null,
+            browserProcessing:demoProcessing,
+            supported:{echoCancellation:!!supported.echoCancellation,noiseSuppression:!!supported.noiseSuppression,
+                autoGainControl:!!supported.autoGainControl},
+            selectedProfile:$('audioPipeline').value,interactionMode:$('modeSelect').value,
+            playback:isPlayingQueue?'playing':'idle',pendingDecodes,activeAudioSources:activeSources.size,
+            scheduledAudioMs:audioContext?Math.max(0,Math.round((nextScheduledEndTime-audioContext.currentTime)*1000)):0,
+            responseSamples:demoLatencySamples.length,responseMedianMs:demoPercentile(demoLatencySamples,.5),
+            responseP95Ms:demoPercentile(demoLatencySamples,.95),
+            wsBufferedBytes:ws?.bufferedAmount ?? 0},null,2);
+    }
+    function observeDemoMessage(msg) {
+        if (!window.lisaHelenaDemo) return;
+        if(msg.type==='smart_mic') {
+            if(demoStats.vad!==msg.gate_state)demoStats.vadTransitions=(demoStats.vadTransitions||0)+1;
+            Object.assign(demoStats,{noiseLevel:msg.noise_floor,
+            vad:msg.gate_state,speechProbability:msg.speech_probability,gateRejection:msg.last_rejection_reason,
+            processedLevel:msg.processed_rms,gateBytes:msg.audio_bytes_sent,providerBytes:msg.provider_audio_bytes_sent,
+            echoBlocked:msg.echo_blocked});
+        }
+        if(msg.type==='state') Object.assign(demoStats,{stt:msg.stt_conn_status,
+            interimEvents:msg.demo_diagnostics?.interim_events,finalEvents:msg.demo_diagnostics?.final_events,
+            firstPlayableMs:msg.first_audio_ms,responseMs:msg.voice_to_voice_ms,
+            providerFirstByteMs:msg.demo_diagnostics?.tts_first_byte_ms,
+            serverEosToAudioMs:msg.server_eos_to_audio_ms,audioDropped:msg.audio_dropped,
+            interruptionReason:msg.interruption_reason,sttFinalizationMs:msg.stt_finalization_ms,
+            endpointingMs:msg.endpointing_latency_ms,engineMs:msg.engine_latency_ms});
+        if(msg.type==='meta' && msg.final_outcome) demoStats.terminationReason='conversation_terminal';
+        renderDemoDiagnostics();
+    }
     let audioContext = null;
     let mediaStream = null;
     let processor = null;
@@ -807,7 +860,18 @@ TEST_PAGE_HTML = r"""
                 gain.connect(ctx.destination);
 
                 const now = ctx.currentTime;
-                const startAt = Math.max(now + 0.008, nextScheduledEndTime);
+                // Demo: bounded initial lookahead absorbs modest arrival/decode jitter.
+                // Subsequent segments remain contiguous; no per-packet padding.
+                const lead = window.lisaHelenaDemo && nextScheduledEndTime === 0 ? 0.080 : 0.008;
+                const startAt = Math.max(now + lead, nextScheduledEndTime);
+                if(window.lisaHelenaDemo) {
+                    demoStats.decodedAudioMs=Math.round(decoded.duration*1000);
+                    demoStats.decodeReadyMs=performance.now()-receivedMs;
+                }
+                if(window.lisaHelenaDemo && nextScheduledEndTime>0 && startAt>nextScheduledEndTime) {
+                    demoStats.playbackGapsMs+=Math.round((startAt-nextScheduledEndTime)*1000);
+                    demoStats.playbackUnderruns+=1;
+                }
                 nextScheduledEndTime = startAt + decoded.duration;
                 activeSources.add(source);
                 currentSourceNode = source;
@@ -824,6 +888,10 @@ TEST_PAGE_HTML = r"""
                         if (ctx.state !== 'running' || leftMs > 1) { setTimeout(reportStarted, Math.max(10, leftMs)); return; }
                         const nowMs = performance.now();
                         const timing = generationTiming.get(genId);
+                        if(window.lisaHelenaDemo && timing.speechEndMs!=null && $('demoDiagnosticsEnabled').checked) {
+                            demoLatencySamples.push(Math.max(0,nowMs-timing.speechEndMs));
+                            if(demoLatencySamples.length>100)demoLatencySamples.shift();
+                        }
                         $('pipelineLatency').textContent=timing.speechEndMs == null ? 'Speech-end timestamp unavailable' : `${Math.round(nowMs-timing.speechEndMs)} ms (browser output timeline estimate)`;
                         isPlayingQueue = true;
                         $('speakStatus').textContent = 'Speaking';
@@ -901,6 +969,14 @@ TEST_PAGE_HTML = r"""
                 $('rateVal').textContent = parseFloat(savedRate).toFixed(2) + 'x';
             }
             updateVoiceBadges(data.profiles || []);
+            if (window.lisaHelenaDemo) {
+                sel.value = 'default_synthetic';
+                sel.disabled = true;
+                $('rateSlider').value = '1.0';
+                $('rateSlider').disabled = true;
+                $('rateVal').textContent = 'Helena 1.15× (provider)';
+                $('dispRate').textContent = 'Helena 1.15×';
+            }
         } catch (e) {
             showError('voiceErrorBox', 'Failed to load voices: ' + e.message);
         }
@@ -1022,6 +1098,10 @@ TEST_PAGE_HTML = r"""
         $('smartMicLevels').textContent='—';
         showError('sessionErrorBox', '');
         packetsTx = 0;
+        if(window.lisaHelenaDemo) {
+            for(const key of Object.keys(demoStats)) delete demoStats[key];
+            Object.assign(demoStats,initialDemoStats());demoProcessing={};demoLatencySamples=[];
+        }
         packetsRx = 0;
         lastVoicedMs = null;
         browserTiming('session_initialization_started');
@@ -1091,11 +1171,17 @@ TEST_PAGE_HTML = r"""
                 const src = audioContext.createMediaStreamSource(mediaStream);
                 processor = audioContext.createScriptProcessor(4096, 1, 1);
                 processor.onaudioprocess = (e) => {
+                    if(window.lisaHelenaDemo && ws!==sessionSocket)return;
                     if (micMuted || !ws || ws.readyState !== WebSocket.OPEN) return;
                     const inp = e.inputBuffer.getChannelData(0);
-                    let sumSq = 0;
-                    for (let i = 0; i < inp.length; i++) sumSq += inp[i] * inp[i];
+                    let sumSq = 0, peak = 0;
+                    for (let i = 0; i < inp.length; i++) {sumSq += inp[i] * inp[i];peak=Math.max(peak,Math.abs(inp[i]));}
                     const rms = Math.sqrt(sumSq / inp.length) * 32767;
+                    if(window.lisaHelenaDemo) {
+                        demoStats.inputLevel=Math.round(rms);demoStats.lastCaptureMs=performance.now();
+                        demoStats.inputPeak=Math.round(peak*32767);
+                        demoStats.clippedFrames=(demoStats.clippedFrames||0)+(peak>=.999?1:0);
+                    }
                     $('micLevelText').textContent = Math.round(rms);
                     $('micMeter').style.width = Math.min(100, Math.round(rms / 30)) + '%';
 
@@ -1104,6 +1190,7 @@ TEST_PAGE_HTML = r"""
                     ws.send(JSON.stringify({type: 'audio_frame', captured_end_ms: performance.now()}));
                     ws.send(pcm16.buffer);
                     packetsTx += 1;
+                    if(window.lisaHelenaDemo) {demoStats.framesDelivered=packetsTx;renderDemoDiagnostics();}
                     $('packetsTxRx').textContent = `${packetsTx} / ${packetsRx}`;
                     if(pendingPttRelease)releasePushToTalk();
                 };
@@ -1118,6 +1205,7 @@ TEST_PAGE_HTML = r"""
             if (typeof event.data === 'string') {
                 try {
                     const msg = JSON.parse(event.data);
+                    observeDemoMessage(msg);
                     if(msg.type==='speech_review') {
                         speechReviewRevision=msg.revision;
                         $('speechReviewText').textContent=msg.text ? `Unverified: ${msg.text}` : (msg.message || 'No answer awaiting review');
@@ -1271,7 +1359,7 @@ TEST_PAGE_HTML = r"""
                         if (msg.confirmation_required !== undefined) $('confReq').textContent = msg.confirmation_required ? 'Yes' : 'No';
                         if (msg.confirmed_fields) $('confFields').textContent = msg.confirmed_fields;
                         $('clarifInfo').textContent = `${msg.clarification_reason || '-'} / ${msg.clarification_retries || 0}`;
-                        if (msg.speech_rate) $('dispRate').textContent = msg.speech_rate;
+                        if (msg.speech_rate) $('dispRate').textContent = window.lisaHelenaDemo ? 'Helena 1.15×' : msg.speech_rate;
                         if (msg.tts_fallback !== undefined) {
                             const cacheLabel = msg.tts_cache_summary && msg.tts_cache_summary !== '-' ? msg.tts_cache_summary : (msg.tts_cached ? 'Hit' : 'Miss');
                             $('ttsFallbackStatus').textContent = `${cacheLabel} / ${msg.tts_fallback ? 'Yes' : 'No'}`;
@@ -1320,8 +1408,13 @@ TEST_PAGE_HTML = r"""
             }
         };
 
-        ws.onclose = () => {
+        ws.onclose = (event) => {
             if(ws!==sessionSocket)return;
+            if(window.lisaHelenaDemo) {
+                demoStats.closeCode=event?.code ?? null;
+                if(demoStats.terminationReason==='not_observed')demoStats.terminationReason='unexpected_transport_close';
+                renderDemoDiagnostics(true);
+            }
             $('connStatus').innerHTML = '<span class="badge badge-err">Disconnected</span>';
             cleanupSession();
         };
@@ -1346,7 +1439,13 @@ TEST_PAGE_HTML = r"""
         if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
     }
 
-    $('endBtn').onclick = () => { if (ws) ws.close(); };
+    $('endBtn').onclick = () => {
+        if(window.lisaHelenaDemo) {
+            demoStats.terminationReason='user_end_requested';renderDemoDiagnostics(true);
+            if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'demo_end'}));
+        }
+        if (ws) ws.close();
+    };
     $('resetBtn').onclick = () => {
         releasePushToTalk();
         if (ws && ws.readyState === WebSocket.OPEN) {
@@ -1452,6 +1551,14 @@ TEST_PAGE_HTML = r"""
         };
     };
 
+    if(window.lisaHelenaDemo) {
+        const panel=document.createElement('details');panel.id='demoDiagnostics';
+        panel.innerHTML='<summary>Demo audio diagnostics (no transcript retention)</summary><label><input type="checkbox" id="demoDiagnosticsEnabled"> Show numeric diagnostics</label> <button id="demoResumeAudio">Resume suspended audio</button><pre id="demoDiagnosticsText"></pre>';
+        document.body.appendChild(panel);
+        $('demoDiagnosticsEnabled').onchange=()=>{if(!$('demoDiagnosticsEnabled').checked)$('demoDiagnosticsText').textContent='';else renderDemoDiagnostics(true);};
+        $('demoResumeAudio').onclick=async()=>{await ensureAudioContext();renderDemoDiagnostics(true);};
+        setInterval(()=>renderDemoDiagnostics(),1000);
+    }
     loadVoices();
 </script>
 </body>
